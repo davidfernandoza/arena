@@ -1,0 +1,66 @@
+---
+description: Estándar de comentarios para métodos creados por el agente (claros, paso a paso, entradas/salidas y dependencias)
+alwaysApply: false
+---
+
+# Comentarios obligatorios para métodos que yo cree
+
+Cuando yo (el agente) cree un método nuevo o cambie uno existente de forma importante, debo agregar un bloque de comentario (PHPDoc o equivalente) **como si tú tuvieras 15 años**: Facil de entender y que se explique todo lo que se hizo.
+
+## Orden y contenido (siempre en este orden)
+
+1) **Qué hace (simple)**
+Explica en 1–2 frases qué hace el método y para qué sirve.
+
+2) **Paso a paso (cómo lo hace)**
+Lista 3–7 pasos cortos en bullets (no párrafos largos). Cada paso debe empezar con un verbo.
+
+3) **Parámetros (qué recibe y para qué los usa)**
+Enumera **cada parámetro** y explica para qué se usa dentro del método.
+Si un parámetro es opcional, dilo y qué pasa si viene `null` / vacío.
+
+4) **Retorno (qué devuelve y qué significa cada campo)**
+Explica qué retorna el método.
+- Si retorna un array/DTO/objeto: describe **cada campo** (qué significa y en qué casos cambia).
+- Si retorna `void`: dilo explícitamente y cuál es el “efecto” del método (ej. guarda, envía, actualiza).
+
+5) **Quién llama a este método (y para qué)**
+Menciona los métodos/clases que normalmente lo llaman y **para qué lo usan** (qué problema resuelven al llamarlo).
+Si aún no existe el caller (método nuevo), escribe: “Aún no tiene callers directos; se usará desde …” y di el uso esperado.
+
+6) **A quién llama este método (y para qué)**
+Menciona los métodos/servicios/repos que este método llama y **por qué** los llama (qué responsabilidad delega).
+
+## Reglas de estilo
+
+- Usa frases cortas y palabras comunes.
+- Evita chistes, sarcasmo y tecnicismos innecesarios.
+- No repitas el nombre del método como explicación.
+- Si hay una validación o decisión importante (un `if` clave), inclúyela en el “paso a paso”.
+- Si el método toca pagos, seguridad o datos sensibles: dilo claramente en “Qué hace (simple)”.
+
+## Plantilla sugerida (PHPDoc)
+
+```php
+/**
+ * Qué hace (simple):
+ * - ...
+ *
+ * Paso a paso:
+ * - ...
+ * - ...
+ *
+ * Parámetros:
+ * - $param: ... (para qué se usa)
+ *
+ * Retorna:
+ * - ... (explica qué retorna)
+ * - CampoX: ... (si aplica)
+ *
+ * Quién llama a este método y para qué:
+ * - Clase::metodo(): ... (para qué lo usa)
+ *
+ * A quién llama este método y para qué:
+ * - Servicio::metodo(): ... (por qué lo llama)
+ */
+```

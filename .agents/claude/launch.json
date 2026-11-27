@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "aurora-server",
+      "runtimeExecutable": "php",
+      "runtimeArgs": ["artisan", "serve", "--port=8100"],
+      "port": 8100
+    },
+    {
+      "name": "aurora-vite",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 5173,
+      "autoPort": true
+    }
+  ]
+}
