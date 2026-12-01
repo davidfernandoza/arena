@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Enums\Concerns\HasLabels;
+
 /**
  * Visibilidad de un formulario.
  * - Public: cualquier persona con el link (uuid) lo puede llenar.
@@ -9,14 +11,13 @@ namespace App\Enums;
  */
 enum FormType: string
 {
+    use HasLabels;
+
     case Public = 'public';
     case Closed = 'closed';
 
-    /**
-     * @return list<string>
-     */
-    public static function values(): array
+    protected static function labelKey(): string
     {
-        return array_column(self::cases(), 'value');
+        return 'forms.types';
     }
 }

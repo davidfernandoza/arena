@@ -1,0 +1,25 @@
+/**
+ * Forma JSON de una colección paginada de API Resources de Laravel
+ * (Resource::collection($query->paginate())).
+ */
+export type Paginated<T> = {
+    data: T[];
+    meta: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+    };
+};
+
+/**
+ * Opción genérica para selects y multiselects.
+ * company_id permite filtrar opciones por empresa (usuarios de plataforma).
+ */
+export type SelectOption = {
+    value: number;
+    label: string;
+    company_id?: number;
+};

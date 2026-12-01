@@ -127,7 +127,7 @@ Otras decisiones:
   `RolesAndPermissionsSeeder` sincroniza con modelos (no nombres). Mantener así.
 - Relaciones belongsToMany sobre pivotes con soft delete usan `->wherePivotNull('deleted_at')` y `withTimestamps()`.
   Para "desvincular" hay que actualizar `deleted_at` en el pivote (o usar un modelo Pivot con SoftDeletes).
-- Polimórfico de archivos: `morphMany(File::class... )` no aplica directo; usar `morphToMany(File::class, 'model', 'model_has_file', 'id_model', 'id_file')` con `model_name` como columna de tipo (requiere nombres custom: `morphToMany($related, $name, $table, $foreignPivotKey, $relatedPivotKey)` + `morphType` → considerar `Relation::enforceMorphMap` para guardar alias cortos en `model_name`).
+- Polimórfico de archivos (CORREGIDO tras auditoría): **no** usar `morphToMany`, en Laravel 13 fuerza la columna `{nombre}_type`. Usar `belongsToMany(File::class, 'model_has_file', 'id_model', 'id_file')->withPivotValue('model_name', alias del morph map)->wherePivotNull('deleted_at')`. Ver `.plans/context/arena-mvp/plan.md`, Fase 6.
 - Enums PHP en `app/Enums` con `values()`; usar `Rule::enum()` en Form Requests.
 - Migraciones generadas con una sola convención: FK requeridas `cascadeOnDelete` salvo `tasks.id_status`,
   `forms.id_group`, `forms.id_status`, `users.id_company` (restrict). FK opcionales `nullOnDelete`.

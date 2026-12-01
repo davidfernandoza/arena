@@ -35,11 +35,19 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user?->loadMissing('company:id,name'),
+                'permissions' => fn (): array => $user?->getAllPermissions()->pluck('name')->all() ?? [],
+            ],
+            'fileRules' => fn (): array => [
+                'extensions' => config('arena.files.extensions'),
+                'max_kb' => config('arena.files.max_kb'),
+                'max_per_upload' => config('arena.files.max_per_upload'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

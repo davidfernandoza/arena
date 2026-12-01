@@ -5,6 +5,8 @@ import type { Auth } from '@/types/auth';
 declare module 'vite/client' {
     interface ImportMetaEnv {
         readonly VITE_APP_NAME: string;
+        readonly VITE_SENTRY_DSN?: string;
+        readonly VITE_SENTRY_ENVIRONMENT?: string;
         [key: string]: string | boolean | undefined;
     }
 
@@ -19,6 +21,11 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            fileRules: {
+                extensions: string[];
+                max_kb: number;
+                max_per_upload: number;
+            };
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

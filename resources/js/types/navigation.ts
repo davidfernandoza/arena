@@ -11,4 +11,6 @@ export type NavItem = {
     href: NonNullable<InertiaLinkProps['href']>;
     icon?: LucideIcon;
     isActive?: boolean;
+    /** Permiso requerido para mostrar el item (ej. "teams.view"). */
+    permission?: string;
 };

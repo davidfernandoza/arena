@@ -1,0 +1,202 @@
+<script setup lang="ts">
+import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
+import { ExternalLink, Pencil, Plus, Trash2 } from '@lucide/vue';
+import { computed } from 'vue';
+import FormController from '@/actions/App/Http/Controllers/FormController';
+import FormFieldController from '@/actions/App/Http/Controllers/FormFieldController';
+import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
+import FormSheet from '@/components/common/FormSheet.vue';
+import CopyLinkButton from '@/components/forms/CopyLinkButton.vue';
+import FormFieldEditor from '@/components/forms/FormFieldEditor.vue';
+import FormSettingsFields from '@/components/forms/FormSettingsFields.vue';
+import Heading from '@/components/Heading.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useFormSheet } from '@/composables/useFormSheet';
+import { usePermissions } from '@/composables/usePermissions';
+import type {
+    FormFieldRow,
+    FormFieldType,
+    FormRow,
+    SelectOption,
+} from '@/types';
+
+const props = defineProps<{
+    form: FormRow;
+    companyOptions: SelectOption[];
+    groupOptions: (SelectOption & { project_id: number })[];
+    statusOptions: (SelectOption & { project_id: number })[];
+    userOptions: SelectOption[];
+    formTypes: { value: string; label: string }[];
+    fieldTypes: { value: FormFieldType; label: string }[];
+    modelAttributes: SelectOption[];
+}>();
+
+setLayoutProps({
+    breadcrumbs: [
+        { title: 'Formularios', href: FormController.index() },
+        { title: props.form.name, href: FormController.show(props.form.id) },
+    ],
+});
+
+const { can } = usePermissions();
+const fieldSheet = useFormSheet<FormFieldRow>();
+const fields = computed(() => props.form.fields ?? []);
+const nextPosition = computed(
+    () => Math.max(-1, ...fields.value.map((field) => field.position)) + 1,
+);
+</script>
+
+<template>
+    <Head :title="form.name" />
+
+    <div class="grid gap-6 p-4 lg:grid-cols-[1fr_380px]">
+        <section class="flex flex-col gap-4">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <Heading
+                    :title="form.name"
+                    :description="`${form.type_label} · ${form.task_counter} respuestas`"
+                />
+                <div class="flex gap-2">
+                    <CopyLinkButton :url="form.public_url" />
+                    <Button variant="outline" size="sm" as-child>
+                        <a
+                            :href="form.public_url"
+                            target="_blank"
+                            rel="noopener"
+                            ><ExternalLink /> Abrir</a
+                        >
+                    </Button>
+                    <ConfirmDelete
+                        v-if="can('forms.delete')"
+                        :action="FormController.destroy(form.id)"
+                        title="¿Eliminar este formulario?"
+                        description="El link dejará de funcionar. Las tareas ya creadas no se borran."
+                    >
+                        <Button variant="outline" size="sm"
+                            ><Trash2 class="text-destructive" />
+                            Eliminar</Button
+                        >
+                    </ConfirmDelete>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <h2 class="font-semibold">Campos</h2>
+                <Button
+                    v-if="can('forms.update')"
+                    size="sm"
+                    @click="fieldSheet.create"
+                    ><Plus /> Agregar campo</Button
+                >
+            </div>
+
+            <p
+                v-if="fields.length === 0"
+                class="rounded-xl border p-8 text-center text-sm text-muted-foreground"
+            >
+                Aún no hay campos. Quien llene el formulario solo creará una
+                tarea con el nombre base.
+            </p>
+
+            <ul class="flex flex-col gap-2">
+                <li
+                    v-for="field in fields"
+                    :key="field.id"
+                    class="flex items-start gap-3 rounded-xl border p-4"
+                >
+                    <div class="flex min-w-0 flex-1 flex-col gap-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-medium">{{ field.name }}</span>
+                            <Badge variant="outline">{{
+                                field.type_label
+                            }}</Badge>
+                            <Badge v-if="field.is_required" variant="secondary"
+                                >Obligatorio</Badge
+                            >
+                        </div>
+                        <p
+                            v-if="field.description"
+                            class="text-sm text-muted-foreground"
+                        >
+                            {{ field.description }}
+                        </p>
+                        <p
+                            v-if="field.options.length"
+                            class="text-sm text-muted-foreground"
+                        >
+                            {{
+                                field.options
+                                    .map((option) => option.name)
+                                    .join(' · ')
+                            }}
+                        </p>
+                    </div>
+                    <template v-if="can('forms.update')">
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Editar campo"
+                            @click="fieldSheet.edit(field)"
+                        >
+                            <Pencil />
+                        </Button>
+                        <ConfirmDelete
+                            :action="
+                                FormFieldController.destroy([form.id, field.id])
+                            "
+                            title="¿Eliminar este campo?"
+                        >
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Eliminar campo"
+                                ><Trash2 class="text-destructive"
+                            /></Button>
+                        </ConfirmDelete>
+                    </template>
+                </li>
+            </ul>
+        </section>
+
+        <aside
+            v-if="can('forms.update')"
+            class="flex flex-col gap-4 rounded-xl border p-4"
+        >
+            <h2 class="font-semibold">Configuración</h2>
+            <Form
+                v-bind="FormController.update.form(form.id)"
+                class="flex flex-col gap-4"
+                v-slot="{ errors, processing }"
+            >
+                <FormSettingsFields
+                    :form="form"
+                    :errors="errors"
+                    :company-options="companyOptions"
+                    :group-options="groupOptions"
+                    :status-options="statusOptions"
+                    :user-options="userOptions"
+                    :form-types="formTypes"
+                />
+                <Button type="submit" :disabled="processing"
+                    >Guardar configuración</Button
+                >
+            </Form>
+        </aside>
+    </div>
+
+    <FormSheet
+        v-model:open="fieldSheet.open.value"
+        :title="fieldSheet.editing.value ? 'Editar campo' : 'Nuevo campo'"
+    >
+        <FormFieldEditor
+            :key="fieldSheet.editing.value?.id ?? 'new'"
+            :form-id="form.id"
+            :field="fieldSheet.editing.value"
+            :next-position="nextPosition"
+            :field-types="fieldTypes"
+            :model-attributes="modelAttributes"
+            @saved="fieldSheet.close"
+        />
+    </FormSheet>
+</template>

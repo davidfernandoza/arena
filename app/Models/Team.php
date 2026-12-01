@@ -2,51 +2,31 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\RecordsActivity;
+use App\Models\Concerns\Searchable;
+use App\Models\Concerns\SyncsSoftDeletePivots;
+use Carbon\CarbonImmutable;
+use Database\Factories\TeamFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property int $id_company
  * @property string $name
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable(['id_company', 'name'])]
 class Team extends Model
 {
-    use SoftDeletes;
-
-    /**
-     * Qué hace (simple):
-     * - Devuelve la empresa dueña de este team.
-     *
-     * Paso a paso:
-     * - Usa la columna id_company para buscar la empresa.
-     *
-     * Parámetros:
-     * - Ninguno.
-     *
-     * Retorna:
-     * - BelongsTo<Company>: relación con la empresa del team.
-     *
-     * Quién llama a este método y para qué:
-     * - Aún no tiene callers directos; se usará en el CRUD de teams para validar la empresa.
-     *
-     * A quién llama este método y para qué:
-     * - Model::belongsTo(): arma la relación inversa con la llave id_company.
-     *
-     * @return BelongsTo<Company, $this>
-     */
-    public function company(): BelongsTo
-    {
-        return $this->belongsTo(Company::class, 'id_company');
-    }
+    /** @use HasFactory<TeamFactory> */
+    use BelongsToCompany, HasFactory, RecordsActivity, Searchable, SoftDeletes, SyncsSoftDeletePivots;
 
     /**
      * Qué hace (simple):
@@ -64,7 +44,7 @@ class Team extends Model
      * - BelongsToMany<User>: relación muchos a muchos con los miembros.
      *
      * Quién llama a este método y para qué:
-     * - Aún no tiene callers directos; se usará para saber quién ve los proyectos/tareas del team.
+     * - TeamController: listar y sincronizar miembros del team.
      *
      * A quién llama este método y para qué:
      * - Model::belongsToMany(): arma la relación con la tabla user_in_team.

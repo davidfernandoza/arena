@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -58,6 +59,13 @@ return [
             'ignore_exceptions' => false,
         ],
 
+        // Errores (nivel error o más) a Sentry. Sin SENTRY_LARAVEL_DSN no envía nada.
+        'sentry' => [
+            'driver' => 'sentry',
+            'level' => env('LOG_SENTRY_LEVEL', 'error'),
+            'bubble' => true,
+        ],
+
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
@@ -70,6 +78,8 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 14),
+            // En producción LOG_JSON=true: una línea JSON por evento (fácil de buscar por request_id).
+            'formatter' => env('LOG_JSON', false) ? JsonFormatter::class : null,
             'replace_placeholders' => true,
         ],
 

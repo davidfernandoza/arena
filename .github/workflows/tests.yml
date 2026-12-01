@@ -36,3 +36,14 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+      # Sube los sourcemaps del frontend a Sentry solo en main y si existen los secretos.
+      # Sin SENTRY_AUTH_TOKEN el plugin no se activa y el build es el normal.
+      - name: Build and upload sourcemaps to Sentry
+        if: github.ref == 'refs/heads/main'
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          SENTRY_RELEASE: ${{ github.sha }}
+        run: npm run build

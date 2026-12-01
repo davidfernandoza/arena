@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Actions\Dashboard;
+
+use App\Enums\AreaType;
+use App\Models\Area;
+use App\Models\Group;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Date;
+
+class BuildDashboard
+{
+    /**
+     * Qué hace (simple):
+     * - Arma los datos de la pantalla de inicio: cuántas tareas tengo abiertas, vencidas y
+     *   por vencer, la lista de mis tareas y el sprint actual de mis proyectos.
+     *
+     * Paso a paso:
+     * - "Mis tareas" = tareas visibles donde soy responsable y su estado no es cerrado
+     *   (misma regla de visibilidad y filtros de la pantalla de tareas).
+     * - Cuenta abiertas, vencidas (entrega antes de hoy) y por vencer (próximos N días).
+     * - Lista mis tareas ordenadas por fecha de entrega (sin fecha al final), con tope.
+     * - Busca el sprint actual de cada área de sprints de los proyectos que veo, con
+     *   cuántas tareas tiene abiertas y cerradas.
+     *
+     * Parámetros:
+     * - $user: usuario logueado.
+     *
+     * Retorna:
+     * - array con:
+     *   - stats: open, overdue, due_soon (números).
+     *   - tasks: mis tareas (id, nombre, proyecto, estado, prioridad, entrega, vencida/pronto).
+     *   - sprints: sprint actual por proyecto (nombre, fechas, días restantes, abiertas, cerradas).
+     *   - due_soon_days: los días que cuentan como "por vencer".
+     *
+     * Quién llama a este método y para qué:
+     * - DashboardController::__invoke().
+     *
+     * A quién llama este método y para qué:
+     * - Task::visibleTo()/filter(), Project::visibleTo(), Group::tasks().
+     *
+     * @return array<string, mixed>
+     */
+    public function handle(User $user): array
+    {
+        $today = Date::today();
+        $soonDays = Config::integer('arena.dashboard.due_soon_days');
+        $mine = fn (): Builder => Task::query()->visibleTo($user)->filter(['responsible' => $user->id, 'closed' => 'open']);
+
+        return [
+            'stats' => [
+                'open' => $mine()->count(),
+                'overdue' => $mine()->where('end_date', '<', $today)->count(),
+                'due_soon' => $mine()->whereBetween('end_date', [$today, $today->addDays($soonDays)->endOfDay()])->count(),
+            ],
+            'tasks' => $mine()
+                ->with(['project:id,name', 'status:id,name,color'])
+                ->orderByRaw('end_date is null')
+                ->orderBy('end_date')
+                ->latest('id')
+                ->limit(Config::integer('arena.dashboard.tasks_limit'))
+                ->get()
+                ->map(fn (Task $task): array => [
+                    'id' => $task->id,
+                    'name' => $task->name,
+                    'priority' => $task->priority->value,
+                    'priority_label' => $task->priority->label(),
+                    'end_date' => $task->end_date?->toDateString(),
+                    'is_overdue' => $task->end_date !== null && $task->end_date->lessThan($today),
+                    'is_due_soon' => $task->end_date !== null && $task->end_date->betweenIncluded($today, $today->addDays($soonDays)->endOfDay()),
+                    'project' => $task->project?->only(['id', 'name']),
+                    'status' => $task->status?->only(['name', 'color']),
+                ])
+                ->all(),
+            'sprints' => $this->currentSprints($user),
+            'due_soon_days' => $soonDays,
+        ];
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve el sprint actual (el de mayor número) de cada área de sprints de los
+     *   proyectos que el usuario ve, con su avance.
+     *
+     * Paso a paso:
+     * - Busca áreas tipo sprint de proyectos visibles.
+     * - Toma su último sprint y cuenta tareas abiertas y cerradas en él.
+     *
+     * Parámetros:
+     * - $user: usuario logueado.
+     *
+     * Retorna:
+     * - array de sprints con proyecto, nombre, fechas, días restantes y conteos.
+     *
+     * Quién llama a este método y para qué:
+     * - handle().
+     *
+     * A quién llama este método y para qué:
+     * - Project::visibleTo() y Group::tasks() con withCount.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function currentSprints(User $user): array
+    {
+        $areas = Area::query()
+            ->where('type', AreaType::Sprint)
+            ->whereIn('id_project', Project::query()->visibleTo($user)->select('id'))
+            ->with('project:id,name')
+            ->get();
+
+        $closed = fn (Builder $tasks) => $tasks->whereHas('status', fn (Builder $status) => $status->where('is_closed', true));
+        $open = fn (Builder $tasks) => $tasks->whereHas('status', fn (Builder $status) => $status->where('is_closed', false));
+
+        return $areas->map(function (Area $area) use ($open, $closed): ?array {
+            $sprint = Group::query()
+                ->where('id_area', $area->id)
+                ->whereNotNull('sprint_number')
+                ->withCount(['tasks as open_count' => $open, 'tasks as closed_count' => $closed])
+                ->orderByDesc('sprint_number')
+                ->first();
+
+            if ($sprint === null) {
+                return null;
+            }
+
+            return [
+                'id' => $sprint->id,
+                'name' => $sprint->name,
+                'project' => $area->project?->only(['id', 'name']),
+                'start_date' => $sprint->start_date?->toDateString(),
+                'end_date' => $sprint->end_date?->toDateString(),
+                'days_left' => $sprint->end_date !== null ? max(0, (int) ceil(Date::now()->diffInDays($sprint->end_date, false))) : null,
+                'open_count' => (int) $sprint->getAttribute('open_count'),
+                'closed_count' => (int) $sprint->getAttribute('closed_count'),
+            ];
+        })->filter()->values()->all();
+    }
+}

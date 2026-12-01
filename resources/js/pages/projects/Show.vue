@@ -1,0 +1,169 @@
+<script setup lang="ts">
+import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { ListTodo, Pencil, Trash2 } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
+import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
+import FormSheet from '@/components/common/FormSheet.vue';
+import MultiSelect from '@/components/common/MultiSelect.vue';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import AreasPanel from '@/components/projects/AreasPanel.vue';
+import ProjectTabs from '@/components/projects/ProjectTabs.vue';
+import StatusesPanel from '@/components/projects/StatusesPanel.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { usePermissions } from '@/composables/usePermissions';
+import type {
+    AreaRow,
+    AreaType,
+    ProjectRow,
+    SelectOption,
+    StatusRow,
+} from '@/types';
+
+const props = defineProps<{
+    project: ProjectRow;
+    statuses: StatusRow[];
+    areas: AreaRow[];
+    teamOptions: SelectOption[];
+    areaTypes: { value: AreaType; label: string }[];
+}>();
+
+setLayoutProps({
+    breadcrumbs: [
+        { title: 'Proyectos', href: ProjectController.index() },
+        {
+            title: props.project.name,
+            href: ProjectController.show(props.project.id),
+        },
+    ],
+});
+
+const { can } = usePermissions();
+
+const editOpen = ref(false);
+const teams = ref<number[]>([]);
+
+watch(editOpen, (isOpen) => {
+    if (isOpen) {
+        teams.value = props.project.teams.map((team) => team.id);
+    }
+});
+
+const teamChoices = computed(() =>
+    props.teamOptions.filter(
+        (team) => team.company_id === props.project.id_company,
+    ),
+);
+</script>
+
+<template>
+    <Head :title="project.name" />
+
+    <div class="flex flex-col gap-6 p-4">
+        <ProjectTabs :project-id="project.id" current="settings" />
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex flex-col gap-2">
+                <Heading
+                    :title="project.name"
+                    description="Configuración del proyecto"
+                />
+                <div class="flex flex-wrap gap-1">
+                    <Badge
+                        v-for="team in project.teams"
+                        :key="team.id"
+                        variant="secondary"
+                    >
+                        {{ team.name }}
+                    </Badge>
+                    <span
+                        v-if="!project.teams.length"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Sin teams: solo lo ve quien puede ver todos los
+                        proyectos.
+                    </span>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <Button as-child>
+                    <Link :href="TaskController.index(project.id)"
+                        ><ListTodo /> Ver tareas</Link
+                    >
+                </Button>
+                <Button
+                    v-if="can('projects.update')"
+                    variant="outline"
+                    @click="editOpen = true"
+                >
+                    <Pencil /> Editar
+                </Button>
+                <ConfirmDelete
+                    v-if="can('projects.delete')"
+                    :action="ProjectController.destroy(project.id)"
+                    title="¿Eliminar este proyecto?"
+                    description="Sus tareas, áreas y estados dejarán de mostrarse."
+                >
+                    <Button variant="outline"
+                        ><Trash2 class="text-destructive" /> Eliminar</Button
+                    >
+                </ConfirmDelete>
+            </div>
+        </div>
+
+        <Tabs default-value="statuses">
+            <TabsList>
+                <TabsTrigger value="statuses">Estados</TabsTrigger>
+                <TabsTrigger value="areas">Áreas y grupos</TabsTrigger>
+            </TabsList>
+            <TabsContent value="statuses" class="pt-4">
+                <StatusesPanel :project-id="project.id" :statuses="statuses" />
+            </TabsContent>
+            <TabsContent value="areas" class="pt-4">
+                <AreasPanel
+                    :project-id="project.id"
+                    :areas="areas"
+                    :area-types="areaTypes"
+                />
+            </TabsContent>
+        </Tabs>
+    </div>
+
+    <FormSheet v-model:open="editOpen" title="Editar proyecto">
+        <Form
+            v-bind="ProjectController.update.form(project.id)"
+            class="flex flex-col gap-4"
+            v-slot="{ errors, processing }"
+            @success="editOpen = false"
+        >
+            <div class="grid gap-2">
+                <Label for="project-name">Nombre</Label>
+                <Input
+                    id="project-name"
+                    name="name"
+                    :default-value="project.name"
+                    required
+                />
+                <InputError :message="errors.name" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label>Teams</Label>
+                <MultiSelect
+                    v-model="teams"
+                    name="teams"
+                    :options="teamChoices"
+                    placeholder="Elegir teams"
+                />
+                <InputError :message="errors.teams ?? errors['teams.0']" />
+            </div>
+
+            <Button type="submit" :disabled="processing">Guardar</Button>
+        </Form>
+    </FormSheet>
+</template>

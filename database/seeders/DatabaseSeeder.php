@@ -15,14 +15,14 @@ class DatabaseSeeder extends Seeder
     /**
      * Qué hace (simple):
      * - Crea los datos iniciales: permisos, empresa Panthera, team Desarrollo y el
-     *   usuario administrador con todos los permisos. Toca credenciales (contraseña).
+     *   usuario super-administrador con todos los permisos. Toca credenciales (contraseña).
      *
      * Paso a paso:
-     * - Corre RolesAndPermissionsSeeder para tener permisos y rol administrador.
+     * - Corre RolesAndPermissionsSeeder para tener permisos y roles.
      * - Valida que SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD existan en el .env.
      * - Crea (o reutiliza) la empresa y su team.
-     * - Crea (o actualiza) el usuario administrador con email verificado.
-     * - Mete al usuario en el team y le asigna el rol administrador.
+     * - Crea (o actualiza) el usuario super-administrador con email verificado.
+     * - Mete al usuario en el team y le asigna el rol super-administrador.
      *
      * Parámetros:
      * - Ninguno (lee config('arena.seed'), que viene del .env).
@@ -37,11 +37,11 @@ class DatabaseSeeder extends Seeder
      * - RolesAndPermissionsSeeder::run(): crea permisos y rol.
      * - Company::firstOrCreate() / User::updateOrCreate(): crea sin duplicar.
      * - User::teams()->syncWithoutDetaching(): lo agrega al team sin quitar otros.
-     * - User::syncRoles(): le asigna el rol administrador.
+     * - User::syncRoles(): le asigna el rol super-administrador.
      */
     public function run(): void
     {
-        $this->call(RolesAndPermissionsSeeder::class);
+        $this->call([RolesAndPermissionsSeeder::class, ModelAttributesSeeder::class]);
 
         $seed = config('arena.seed');
 
@@ -64,6 +64,6 @@ class DatabaseSeeder extends Seeder
         );
 
         $admin->teams()->syncWithoutDetaching([$team->id]);
-        $admin->syncRoles([config('arena.admin_role')]);
+        $admin->syncRoles([config('arena.super_admin_role')]);
     }
 }

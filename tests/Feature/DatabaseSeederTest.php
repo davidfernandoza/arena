@@ -26,7 +26,7 @@ class DatabaseSeederTest extends TestCase
 
         $this->assertSame(config('arena.seed.company'), $admin->company->name);
         $this->assertSame([config('arena.seed.team')], $admin->teams->pluck('name')->all());
-        $this->assertTrue($admin->hasRole(config('arena.admin_role')));
+        $this->assertTrue($admin->hasRole(config('arena.super_admin_role')));
         $this->assertTrue($admin->hasAllPermissions(Permission::all()));
         $this->assertNotNull($admin->email_verified_at);
     }

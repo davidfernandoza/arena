@@ -1,0 +1,138 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\Projects\CreateProject;
+use App\Enums\AreaType;
+use App\Http\Requests\ProjectRequest;
+use App\Http\Resources\AreaResource;
+use App\Http\Resources\ProjectResource;
+use App\Http\Resources\StatusResource;
+use App\Models\Project;
+use App\Models\User;
+use App\Support\SelectOptions;
+use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * CRUD de proyectos y su página de configuración (estados, áreas y grupos).
+ */
+class ProjectController extends Controller
+{
+    /**
+     * Qué hace (simple):
+     * - Lista los proyectos que el usuario puede ver (por sus teams o projects.view-all).
+     *
+     * Paso a paso:
+     * - Revisa projects.view.
+     * - Aplica Project::visibleTo() (regla única), búsqueda y paginación.
+     * - Envía opciones de teams y empresas para el formulario.
+     *
+     * Parámetros:
+     * - $request: "search" y "page".
+     * - $actor: usuario logueado.
+     *
+     * Retorna:
+     * - Response: página projects/Index.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta GET /projects.
+     *
+     * A quién llama este método y para qué:
+     * - Project::visibleTo(), SelectOptions.
+     */
+    public function index(Request $request, #[CurrentUser] User $actor): Response
+    {
+        Gate::authorize('viewAny', Project::class);
+
+        $projects = Project::query()
+            ->visibleTo($actor)
+            ->with(['teams:id,name', 'company:id,name'])
+            ->withCount('tasks')
+            ->search($request->string('search')->toString(), ['name'])
+            ->latest('id')
+            ->paginate(Config::integer('arena.per_page'))
+            ->withQueryString();
+
+        return Inertia::render('projects/Index', [
+            'projects' => ProjectResource::collection($projects),
+            'teamOptions' => fn () => SelectOptions::teams(),
+            'companyOptions' => fn () => SelectOptions::companies($actor),
+        ]);
+    }
+
+    public function store(ProjectRequest $request, CreateProject $createProject): RedirectResponse
+    {
+        $project = $createProject->handle(
+            $request->companyId(),
+            $request->string('name')->toString(),
+            array_map('intval', $request->validated('teams', [])),
+        );
+
+        return $this->redirectWithSuccess(route('projects.show', $project), 'Proyecto creado.');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Muestra la configuración de un proyecto: sus teams, estados, áreas y grupos.
+     *
+     * Paso a paso:
+     * - Revisa ProjectPolicy::view (permiso + visibilidad).
+     * - Carga teams, estados con conteo de tareas y áreas con grupos y dependencias.
+     * - Envía opciones (teams, tipos de área) para los formularios.
+     *
+     * Parámetros:
+     * - $project: proyecto de la ruta.
+     *
+     * Retorna:
+     * - Response: página projects/Show.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta GET /projects/{project}.
+     *
+     * A quién llama este método y para qué:
+     * - Relaciones del proyecto y Resources.
+     */
+    public function show(Project $project): Response
+    {
+        Gate::authorize('view', $project);
+
+        $project->load(['teams:id,name', 'areas.groups.outGroups:id']);
+
+        return Inertia::render('projects/Show', [
+            'project' => new ProjectResource($project),
+            'statuses' => StatusResource::collection($project->statuses()->withCount('tasks')->get()),
+            'areas' => AreaResource::collection($project->areas),
+            'teamOptions' => fn () => SelectOptions::teams(),
+            'areaTypes' => fn () => array_map(fn (AreaType $type): array => [
+                'value' => $type->value,
+                'label' => __("areas.types.{$type->value}"),
+            ], AreaType::cases()),
+        ]);
+    }
+
+    public function update(ProjectRequest $request, Project $project): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $project): void {
+            $project->update([...$request->safe()->only('name'), 'id_company' => $request->companyId()]);
+            $project->syncPivot($project->teams(), $request->validated('teams', []));
+        });
+
+        return $this->backWithSuccess('Proyecto actualizado.');
+    }
+
+    public function destroy(Project $project): RedirectResponse
+    {
+        Gate::authorize('delete', $project);
+
+        $project->delete();
+
+        return $this->redirectWithSuccess(route('projects.index'), 'Proyecto eliminado.');
+    }
+}

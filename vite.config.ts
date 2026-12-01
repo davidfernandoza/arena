@@ -4,7 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+
+// Sourcemaps del frontend a Sentry (P16): solo cuando CI define SENTRY_AUTH_TOKEN.
+// Se generan ocultos y se borran después de subirlos: nunca quedan públicos.
+const uploadSourcemaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
@@ -30,7 +35,24 @@ export default defineConfig({
         wayfinder({
             formVariants: true,
         }),
+        ...(uploadSourcemaps
+            ? [
+                  sentryVitePlugin({
+                      org: process.env.SENTRY_ORG,
+                      project: process.env.SENTRY_PROJECT,
+                      authToken: process.env.SENTRY_AUTH_TOKEN,
+                      release: { name: process.env.SENTRY_RELEASE },
+                      sourcemaps: {
+                          filesToDeleteAfterUpload: ['public/build/**/*.map'],
+                      },
+                      telemetry: false,
+                  }),
+              ]
+            : []),
     ]),
+    build: {
+        sourcemap: uploadSourcemaps ? 'hidden' : false,
+    },
     server: {
         watch: {
             ignored: [
