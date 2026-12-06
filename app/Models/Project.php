@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\NotificationEvent;
+use App\Enums\NotificationRecipient;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\Searchable;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Config;
 
 /**
  * Proyecto de una empresa: tiene teams, estados, áreas (con grupos) y tareas.
@@ -60,6 +63,122 @@ class Project extends Model
         return $this->belongsToMany(Team::class, 'project_has_team', 'id_project', 'id_team')
             ->withTimestamps()
             ->wherePivotNull('deleted_at');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Consulta de las personas que están en los teams asociados al proyecto
+     *   (los únicos que pueden ser responsable o vinculados de sus tareas, bloque 0.2).
+     *
+     * Paso a paso:
+     * - Usuarios con un vínculo activo en user_in_team hacia algún team activo del proyecto.
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - Builder<User>: consulta (se puede ordenar o pedir solo ids).
+     *
+     * Quién llama a este método y para qué:
+     * - TaskRequest: validar responsable y vinculados.
+     * - TaskController::index(): opciones de personas para la tarea.
+     *
+     * A quién llama este método y para qué:
+     * - User::teams() (whereHas) y teams() del proyecto.
+     *
+     * @return Builder<User>
+     */
+    public function members(): Builder
+    {
+        $teamIds = $this->teams()->pluck('teams.id')->all();
+
+        return User::query()->whereHas('teams', fn (Builder $teams) => $teams->whereIn('teams.id', $teamIds));
+    }
+
+    /**
+     * Reglas de avisos del proyecto (bloque A), solo las activas.
+     *
+     * @return HasMany<ProjectNotificationRule, $this>
+     */
+    public function notificationRules(): HasMany
+    {
+        return $this->hasMany(ProjectNotificationRule::class, 'id_project');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Dice si el proyecto ya guardó alguna vez sus propias reglas de avisos.
+     *
+     * Paso a paso:
+     * - Busca cualquier regla, incluso desmarcada (soft delete). Así un proyecto que
+     *   desmarcó todo no vuelve a los valores por defecto.
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - bool.
+     *
+     * Quién llama a este método y para qué:
+     * - notificationRecipients() y ProjectController::show() (aviso "usa valores por defecto").
+     *
+     * A quién llama este método y para qué:
+     * - notificationRules()->withTrashed().
+     */
+    public function hasCustomNotificationRules(): bool
+    {
+        return $this->notificationRules()->withTrashed()->exists();
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve a quién se avisa en este proyecto por cada evento.
+     *
+     * Paso a paso:
+     * - Si el proyecto guardó reglas: las activas, agrupadas por evento.
+     * - Si nunca guardó: config('arena.notifications.default_rules').
+     * - Siempre devuelve todos los eventos de proyecto (lista vacía = no se avisa).
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - array<string, list<NotificationRecipient>>: clave = valor del evento.
+     *
+     * Quién llama a este método y para qué:
+     * - NotifyProjectEvent (a quién avisar) y ProjectController::show() (matriz).
+     *
+     * A quién llama este método y para qué:
+     * - hasCustomNotificationRules(), notificationRules().
+     *
+     * @return array<string, list<NotificationRecipient>>
+     */
+    public function notificationRecipients(): array
+    {
+        $map = [];
+
+        foreach (NotificationEvent::projectEvents() as $event) {
+            $map[$event->value] = [];
+        }
+
+        if ($this->hasCustomNotificationRules()) {
+            foreach ($this->notificationRules()->get() as $rule) {
+                $map[$rule->event->value][] = $rule->recipient;
+            }
+
+            return $map;
+        }
+
+        foreach (Config::array('arena.notifications.default_rules') as $event => $recipients) {
+            if (array_key_exists((string) $event, $map)) {
+                $map[(string) $event] = array_values(array_filter(array_map(
+                    fn (mixed $value): ?NotificationRecipient => NotificationRecipient::tryFrom((string) $value),
+                    (array) $recipients,
+                )));
+            }
+        }
+
+        return $map;
     }
 
     /**

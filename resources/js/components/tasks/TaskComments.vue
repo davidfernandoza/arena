@@ -1,18 +1,17 @@
 <script setup lang="ts">
 /**
  * Comentarios de una tarea: hilos de un nivel (comentario + respuestas) y caja para
- * escribir, responder y etiquetar personas que pueden ver la tarea.
+ * escribir, responder y mencionar con "@" a personas que pueden ver la tarea (bloque C).
  */
 import { Form } from '@inertiajs/vue3';
 import { X } from '@lucide/vue';
 import { ref, useTemplateRef } from 'vue';
 import CommentController from '@/actions/App/Http/Controllers/CommentController';
-import MultiSelect from '@/components/common/MultiSelect.vue';
 import FileDropInput from '@/components/files/FileDropInput.vue';
 import InputError from '@/components/InputError.vue';
 import CommentItem from '@/components/tasks/CommentItem.vue';
+import MentionTextarea from '@/components/tasks/MentionTextarea.vue';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { usePermissions } from '@/composables/usePermissions';
 import type { CommentRow, SelectOption } from '@/types';
 
@@ -27,12 +26,14 @@ const { can } = usePermissions();
 const route: [number, number] = [props.projectId, props.taskId];
 const replyTo = ref<CommentRow | null>(null);
 const mentions = ref<number[]>([]);
+const text = ref('');
 const attachments =
     useTemplateRef<InstanceType<typeof FileDropInput>>('attachments');
 
 function sent(): void {
     replyTo.value = null;
     mentions.value = [];
+    text.value = '';
     attachments.value?.clear();
 }
 </script>
@@ -102,22 +103,19 @@ function sent(): void {
                     :value="replyTo.id"
                 />
             </div>
-            <Textarea
-                name="comment"
-                rows="3"
-                placeholder="Escribe un comentario..."
+            <MentionTextarea
+                v-model="text"
+                v-model:mentions="mentions"
+                :options="mentionOptions"
                 required
             />
             <InputError
-                :message="errors.comment ?? errors.id_comment_response"
+                :message="
+                    errors.comment ??
+                    errors.id_comment_response ??
+                    errors.mentions
+                "
             />
-            <MultiSelect
-                v-model="mentions"
-                name="mentions"
-                :options="mentionOptions"
-                placeholder="Etiquetar personas"
-            />
-            <InputError :message="errors.mentions" />
             <FileDropInput
                 v-if="can('files.create')"
                 ref="attachments"

@@ -20,6 +20,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'full_name' => $this->full_name,
             'email' => $this->email,
+            'avatar' => $this->avatarUrl(),
             'id_company' => $this->id_company,
             'company' => new CompanyResource($this->whenLoaded('company')),
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->map->only(['id', 'name'])),

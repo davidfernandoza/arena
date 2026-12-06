@@ -10,6 +10,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Envío de un formulario dinámico (público o cerrado). Las reglas se arman según los
@@ -34,6 +35,7 @@ class SubmitFormRequest extends FormRequest
      * - Opciones: una de las opciones del campo. Lista de registros: un registro de la
      *   empresa del formulario. Archivo: reglas de FileRules.
      * - Agrega la trampa "website" (debe venir vacía).
+     * - Si el formulario no recibe respuestas, solo queda la trampa (el error lo da after()).
      *
      * Parámetros:
      * - Ninguno (lee el formulario de la ruta).
@@ -53,6 +55,11 @@ class SubmitFormRequest extends FormRequest
     {
         $form = $this->form();
         $rules = ['website' => ['nullable', 'max:0']];
+
+        // Recepción cerrada (bloque G): no se validan respuestas; after() da el error.
+        if (! $form->is_accepting_responses) {
+            return $rules;
+        }
 
         foreach ($form->fields as $field) {
             $key = "answers.{$field->id}";
@@ -86,6 +93,38 @@ class SubmitFormRequest extends FormRequest
             AttributeType::ModelAttribute => ['integer', Rule::in(array_column($field->modelAttribute?->optionsFor($form->id_company) ?? [], 'value'))],
             AttributeType::Bin => [],
         };
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Rechaza el envío si el formulario tiene la recepción de respuestas cerrada.
+     *
+     * Paso a paso:
+     * - Después de validar, si is_accepting_responses es false agrega el error "form".
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - array de callbacks de validación.
+     *
+     * Quién llama a este método y para qué:
+     * - FormRequest, automáticamente (bloque G).
+     *
+     * A quién llama este método y para qué:
+     * - form(): formulario de la URL.
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if (! $this->form()->is_accepting_responses) {
+                    $validator->errors()->add('form', 'Este formulario ya no está recibiendo respuestas.');
+                }
+            },
+        ];
     }
 
     /**

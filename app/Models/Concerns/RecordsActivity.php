@@ -88,6 +88,8 @@ trait RecordsActivity
      * Paso a paso:
      * - Empresa: su propio id. Con id_company: ese. Con id_project o projectId(): la
      *   empresa del proyecto (sin filtros de empresa del usuario).
+     * - Sin proyecto pero con companyId() (carpetas de documentos de la empresa, bloque
+     *   W): esa empresa.
      *
      * Parámetros:
      * - Ninguno.
@@ -112,6 +114,10 @@ trait RecordsActivity
         }
 
         $projectId = method_exists($this, 'projectId') ? $this->projectId() : $this->getAttribute('id_project');
+        if (! $projectId && method_exists($this, 'companyId')) {
+            return $this->companyId();
+        }
+
         $companyId = $projectId ? Project::withoutGlobalScopes()->whereKey($projectId)->value('id_company') : null;
 
         return $companyId !== null ? (int) $companyId : null;

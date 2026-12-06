@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Actions\Forms\SubmitForm;
 use App\Enums\AttributeType;
 use App\Http\Requests\SubmitFormRequest;
-use App\Models\Attribute;
 use App\Models\Form;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -28,7 +27,9 @@ class PublicFormController extends Controller
      * - Busca el formulario por uuid sin filtro de empresa.
      * - Si es cerrado y no hay sesión, manda a iniciar sesión (y vuelve aquí después).
      * - Si la persona no puede llenarlo, 403.
-     * - Envía campos (el "nombre de la tarea" se ve como un campo normal) y sus opciones.
+     * - Si la recepción está cerrada (bloque G), envía accepting=false y ningún campo.
+     * - Si no, envía campos (el "nombre de la tarea" se ve como un campo normal) y sus
+     *   opciones, armados por Form::fillFields().
      *
      * Parámetros:
      * - $request: para saber quién está logueado.
@@ -41,7 +42,7 @@ class PublicFormController extends Controller
      * - Ruta GET /f/{uuid}.
      *
      * A quién llama este método y para qué:
-     * - Form::findForFilling(), Form::canBeFilledBy(), ModelAttribute::optionsFor().
+     * - Form::findForFilling(), Form::canBeFilledBy(), Form::fillFields().
      */
     public function show(Request $request, string $uuid): Response|RedirectResponse
     {
@@ -52,26 +53,17 @@ class PublicFormController extends Controller
             return $user === null ? redirect()->guest(route('login')) : abort(403);
         }
 
-        $form->load(['fields.options', 'fields.modelAttribute']);
+        // Bloque G: con la recepción cerrada se muestra el aviso, sin campos.
+        $accepting = $form->is_accepting_responses;
 
         return Inertia::render('public/FormFill', [
             'form' => [
                 'uuid' => $form->uuid,
                 'name' => $form->name,
                 'description' => $form->description,
-                'fields' => $form->fields->map(fn (Attribute $field): array => [
-                    'id' => $field->id,
-                    'name' => $field->name,
-                    'description' => $field->description,
-                    'type' => $field->type === AttributeType::TaskName ? AttributeType::Text->value : $field->type->value,
-                    'is_required' => $field->is_required,
-                    'options' => match ($field->type) {
-                        AttributeType::Options => $field->options->map(fn ($option): array => ['value' => $option->id, 'label' => $option->name])->all(),
-                        AttributeType::ModelAttribute => $field->modelAttribute?->optionsFor($form->id_company) ?? [],
-                        default => [],
-                    },
-                ])->all(),
+                'fields' => $accepting ? $form->fillFields() : [],
             ],
+            'accepting' => $accepting,
             'sent' => (bool) $request->session()->get('form_sent', false),
         ]);
     }

@@ -19,7 +19,15 @@ class RoleResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'type' => $this->type->value,
+            'type_label' => $this->type->label(),
             'is_system' => $this->isSystem(),
+            // Bloque K: global (plantilla o plataforma) o propio de una empresa.
+            'id_company' => $this->id_company,
+            'company_name' => $this->whenLoaded('company', fn () => $this->company?->name),
+            'is_global' => $this->isGlobal(),
+            'can_update' => (bool) $request->user()?->can('update', $this->resource),
+            'can_delete' => (bool) $request->user()?->can('delete', $this->resource),
             'permissions' => $this->whenLoaded('permissions', fn () => $this->permissions->pluck('name')),
             'users_count' => $this->whenCounted('users'),
         ];

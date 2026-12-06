@@ -3,6 +3,7 @@ import { Form, Head, usePage } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import ImageCropField from '@/components/common/ImageCropField.vue';
 import DeleteUser from '@/components/DeleteUser.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -36,7 +37,7 @@ const user = computed(() => page.props.auth.user);
         <Heading
             variant="small"
             title="Perfil"
-            description="Actualiza tu nombre y correo electrónico"
+            description="Actualiza tu foto, nombre y correo electrónico"
         />
 
         <Form
@@ -44,6 +45,17 @@ const user = computed(() => page.props.auth.user);
             class="space-y-6"
             v-slot="{ errors, processing }"
         >
+            <div class="grid gap-2">
+                <Label>Foto de perfil (opcional)</Label>
+                <ImageCropField
+                    :key="user.avatar ?? 'sin-foto'"
+                    name="avatar"
+                    :current="user.avatar ?? null"
+                    :fallback="user.full_name"
+                />
+                <InputError :message="errors.avatar" />
+            </div>
+
             <div class="grid gap-2">
                 <Label for="full_name">Nombre</Label>
                 <Input

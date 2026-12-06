@@ -30,6 +30,7 @@ class FormResource extends JsonResource
             'id_status' => $this->id_status,
             'task_name_base' => $this->task_name_base,
             'task_counter' => $this->task_counter,
+            'is_accepting_responses' => $this->is_accepting_responses,
             'users' => $this->whenLoaded('users', fn () => $this->users->modelKeys()),
             'fields' => FormFieldResource::collection($this->whenLoaded('fields')),
         ];

@@ -20,7 +20,8 @@ class TaskResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'description' => $this->description,
+            // La descripción (HTML ya limpio) solo va en el detalle, no en la lista (bloque 0.3).
+            'description' => $this->whenLoaded('files', fn () => $this->description),
             'priority' => $this->priority->value,
             'id_status' => $this->id_status,
             'start_date' => $this->start_date?->toDateString(),
@@ -31,9 +32,9 @@ class TaskResource extends JsonResource
             'dependencies' => $this->whenLoaded('dependencies', fn () => $this->dependencies->modelKeys()),
             'files' => FileResource::collection($this->whenLoaded('files')),
             'responses' => ResponseResource::collection($this->whenLoaded('responses')),
-            'responsibles' => $this->whenLoaded('users', fn () => $this->linkedUsers(responsible: true)),
+            'responsible' => $this->whenLoaded('users', fn () => $this->linkedUsers(responsible: true)[0] ?? null),
             'watchers' => $this->whenLoaded('users', fn () => $this->linkedUsers(responsible: false)),
-            'creator' => $this->whenLoaded('users', fn () => $this->users->first(fn (User $user): bool => (bool) data_get($user, 'pivot.is_creator'))?->only(['id', 'full_name'])),
+            'creator' => $this->whenLoaded('users', fn () => $this->users->first(fn (User $user): bool => (bool) data_get($user, 'pivot.is_creator'))?->toRef()),
         ];
     }
 
@@ -48,7 +49,7 @@ class TaskResource extends JsonResource
         return $this->users
             ->filter(fn (User $user): bool => (bool) data_get($user, 'pivot.is_responsible') === $responsible
                 && ($responsible || ! data_get($user, 'pivot.is_creator')))
-            ->map->only(['id', 'full_name'])
+            ->map(fn (User $user): array => $user->toRef())
             ->values()
             ->all();
     }

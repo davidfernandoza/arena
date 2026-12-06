@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AttributeType;
 use App\Enums\FormType;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\RecordsActivity;
@@ -31,21 +32,29 @@ use Illuminate\Support\Str;
  * @property string|null $description
  * @property string $task_name_base
  * @property int $task_counter
+ * @property bool $is_accepting_responses
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
  */
-#[Fillable(['id_company', 'id_group', 'id_status', 'type', 'name', 'description', 'task_name_base'])]
+#[Fillable(['id_company', 'id_group', 'id_status', 'type', 'name', 'description', 'task_name_base', 'is_accepting_responses'])]
 class Form extends Model
 {
     use BelongsToCompany, RecordsActivity, Searchable, SoftDeletes, SyncsSoftDeletePivots;
+
+    /**
+     * Un formulario nuevo recibe respuestas (igual que el default de la columna).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['is_accepting_responses' => true];
 
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
-        return ['type' => FormType::class, 'task_counter' => 'integer'];
+        return ['type' => FormType::class, 'task_counter' => 'integer', 'is_accepting_responses' => 'boolean'];
     }
 
     /**
@@ -177,5 +186,48 @@ class Form extends Model
         }
 
         return $user !== null && $this->users()->whereKey($user->id)->exists();
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Arma la lista de campos tal como la ve quien llena el formulario: nombre,
+     *   ayuda, tipo, si es obligatorio y sus opciones. La usan la página pública y la
+     *   vista previa del constructor (bloque G), así las dos se ven igual.
+     *
+     * Paso a paso:
+     * - Carga campos con sus opciones y su lista de registros.
+     * - El campo "nombre de la tarea" se muestra como texto normal.
+     * - Opciones: las del campo. Lista de registros: los de la empresa del formulario.
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - array de campos {id, name, description, type, is_required, options}.
+     *
+     * Quién llama a este método y para qué:
+     * - PublicFormController::show() (llenar) y FormController::show() (vista previa).
+     *
+     * A quién llama este método y para qué:
+     * - fields(), Attribute::options(), ModelAttribute::optionsFor().
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function fillFields(): array
+    {
+        $this->loadMissing(['fields.options', 'fields.modelAttribute']);
+
+        return $this->fields->map(fn (Attribute $field): array => [
+            'id' => $field->id,
+            'name' => $field->name,
+            'description' => $field->description,
+            'type' => $field->type === AttributeType::TaskName ? AttributeType::Text->value : $field->type->value,
+            'is_required' => $field->is_required,
+            'options' => match ($field->type) {
+                AttributeType::Options => $field->options->map(fn (Option $option): array => ['value' => $option->id, 'label' => $option->name])->all(),
+                AttributeType::ModelAttribute => $field->modelAttribute?->optionsFor($this->id_company) ?? [],
+                default => [],
+            },
+        ])->values()->all();
     }
 }

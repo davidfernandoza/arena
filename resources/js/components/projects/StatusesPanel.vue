@@ -7,14 +7,14 @@ import { Pencil, Plus, Trash2 } from '@lucide/vue';
 import { computed } from 'vue';
 import StatusController from '@/actions/App/Http/Controllers/StatusController';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { useFormSheet } from '@/composables/useFormSheet';
+import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
 import type { StatusRow } from '@/types';
 
@@ -24,7 +24,7 @@ const props = defineProps<{
 }>();
 
 const { can } = usePermissions();
-const { open, editing, create, edit, close } = useFormSheet<StatusRow>();
+const { open, editing, create, edit, close } = useFormDialog<StatusRow>();
 const page = usePage();
 const deleteError = computed(
     () => page.props.errors?.status as string | undefined,
@@ -90,7 +90,7 @@ const action = computed(() =>
         </ul>
     </div>
 
-    <FormSheet
+    <FormDialog
         v-model:open="open"
         :title="editing ? 'Editar estado' : 'Nuevo estado'"
     >
@@ -161,5 +161,5 @@ const action = computed(() =>
 
             <Button type="submit" :disabled="processing">Guardar</Button>
         </Form>
-    </FormSheet>
+    </FormDialog>
 </template>

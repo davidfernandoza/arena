@@ -22,6 +22,11 @@ class AreaResource extends JsonResource
             'description' => $this->description,
             'type' => $this->type->value,
             'sprint_days' => $this->sprint_days,
+            // Áreas de documentos de la empresa (bloque W).
+            'id_company' => $this->id_company,
+            'is_company_wide' => $this->is_company_wide,
+            'teams' => $this->whenLoaded('teams', fn () => $this->teams->modelKeys()),
+            'users' => $this->whenLoaded('users', fn () => $this->users->modelKeys()),
             'groups' => GroupResource::collection($this->whenLoaded('groups')),
         ];
     }

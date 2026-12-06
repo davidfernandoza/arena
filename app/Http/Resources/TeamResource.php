@@ -22,6 +22,8 @@ class TeamResource extends JsonResource
             'id_company' => $this->id_company,
             'company' => new CompanyResource($this->whenLoaded('company')),
             'users' => $this->whenLoaded('users', fn () => $this->users->map->only(['id', 'full_name'])),
+            // Líder del team (bloque T): id del miembro con is_leader en user_in_team, o null.
+            'id_leader' => $this->whenLoaded('leaders', fn () => $this->leaders->first()?->id),
         ];
     }
 }

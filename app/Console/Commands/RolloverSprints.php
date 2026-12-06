@@ -25,6 +25,8 @@ class RolloverSprints extends Command
      * - Solo actúa si el último sprint tiene fecha de cierre <= ahora, o si no hay sprint.
      *   Así no nace un sprint nuevo cada hora.
      * - Llama a CloseSprint con el id del sprint visto (si otro proceso ya lo cerró, no repite).
+     *   Si el cron estuvo apagado varios periodos, CloseSprint abre directamente el sprint
+     *   del periodo actual (bloque J): una sola ejecución basta para ponerse al día.
      * - Si un área falla, reporta el error (logs/Sentry) y sigue con las demás.
      *
      * Parámetros:

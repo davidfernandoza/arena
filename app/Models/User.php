@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\NotificationEvent;
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\Searchable;
 use App\Models\Concerns\SyncsSoftDeletePivots;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Config;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -25,6 +27,8 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * @property int $id
  * @property int $id_company
+ * @property int|null $id_avatar_file
+ * @property array<string, mixed>|null $preferences
  * @property string $full_name
  * @property string $email
  * @property CarbonImmutable|null $email_verified_at
@@ -55,7 +59,62 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'preferences' => 'array',
         ];
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve la dirección de la foto de perfil, o null si no tiene.
+     *
+     * Paso a paso:
+     * - Lee id_avatar_file sin fallar si la consulta no trajo esa columna.
+     * - Arma la ruta users.avatar con ?v=id del archivo (al cambiar la foto cambia la
+     *   dirección y el navegador no muestra la vieja guardada en caché).
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - string|null: URL relativa de la imagen.
+     *
+     * Quién llama a este método y para qué:
+     * - toRef(), HandleInertiaRequests (menú de usuario), UserResource.
+     *
+     * A quién llama este método y para qué:
+     * - route(): arma la dirección.
+     */
+    public function avatarUrl(): ?string
+    {
+        $fileId = $this->getAttributes()['id_avatar_file'] ?? null;
+
+        return $fileId === null ? null : route('users.avatar', ['user' => $this->id, 'v' => $fileId], false);
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Datos mínimos de la persona para mostrarla en listas: id, nombre y foto.
+     *
+     * Paso a paso:
+     * - Junta id, full_name y avatarUrl().
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - array{id:int,full_name:string,avatar:string|null}.
+     *
+     * Quién llama a este método y para qué:
+     * - TaskResource y CommentResource (responsables, autor, menciones, vistos).
+     *
+     * A quién llama este método y para qué:
+     * - avatarUrl().
+     *
+     * @return array{id: int, full_name: string, avatar: string|null}
+     */
+    public function toRef(): array
+    {
+        return ['id' => $this->id, 'full_name' => $this->full_name, 'avatar' => $this->avatarUrl()];
     }
 
     /**
@@ -166,6 +225,59 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     /**
      * Qué hace (simple):
+     * - Dice si esta persona debe completar el asistente de su empresa (es el dueño y la
+     *   empresa todavía no lo termina).
+     *
+     * Paso a paso:
+     * - Consulta la empresa completa (no usa la relación cargada: HandleInertiaRequests
+     *   la carga solo con id y nombre).
+     * - Pregunta a Company::needsOnboardingBy().
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - bool: true si hay que llevarla al asistente.
+     *
+     * Quién llama a este método y para qué:
+     * - EnsureOnboardingIsComplete, OnboardingController, OnboardingCompanyRequest y
+     *   ProjectController::store(): decidir si aplica el asistente.
+     *
+     * A quién llama este método y para qué:
+     * - onboardingCompany(): la empresa con todas sus columnas.
+     */
+    public function needsOnboarding(): bool
+    {
+        return (bool) $this->onboardingCompany()?->needsOnboardingBy($this);
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve la empresa de la persona con todas sus columnas (consulta directa, así
+     *   siempre trae el estado actual del asistente).
+     *
+     * Paso a paso:
+     * - Busca la empresa por id_company.
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - Company|null: la empresa (null si fue borrada).
+     *
+     * Quién llama a este método y para qué:
+     * - needsOnboarding() y OnboardingController: datos del asistente.
+     *
+     * A quién llama este método y para qué:
+     * - Company::query()->find().
+     */
+    public function onboardingCompany(): ?Company
+    {
+        return Company::query()->find($this->id_company);
+    }
+
+    /**
+     * Qué hace (simple):
      * - Devuelve los teams a los que pertenece el usuario. Los teams le dan
      *   acceso a los proyectos y tareas asociados.
      *
@@ -193,5 +305,38 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->belongsToMany(Team::class, 'user_in_team', 'id_user', 'id_team')
             ->withTimestamps()
             ->wherePivotNull('deleted_at');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Dice por dónde quiere recibir la persona un tipo de aviso: app (campanita) y/o correo.
+     *
+     * Paso a paso:
+     * - Lee users.preferences.notifications.{evento} (lo que eligió en Configuración).
+     * - Si no eligió nada, usa config('arena.notifications.default_channels').
+     *
+     * Parámetros:
+     * - $event: tipo de aviso.
+     *
+     * Retorna:
+     * - array{app: bool, mail: bool}.
+     *
+     * Quién llama a este método y para qué:
+     * - ArenaNotification::via() (canales del envío) y NotificationPreferenceController (pantalla).
+     *
+     * A quién llama este método y para qué:
+     * - Config y el arreglo preferences.
+     *
+     * @return array{app: bool, mail: bool}
+     */
+    public function notificationChannels(NotificationEvent $event): array
+    {
+        $default = (array) Config::get("arena.notifications.default_channels.{$event->value}", ['app' => true, 'mail' => false]);
+        $chosen = (array) data_get($this->preferences ?? [], "notifications.{$event->value}", []);
+
+        return [
+            'app' => (bool) ($chosen['app'] ?? $default['app'] ?? true),
+            'mail' => (bool) ($chosen['mail'] ?? $default['mail'] ?? false),
+        ];
     }
 }

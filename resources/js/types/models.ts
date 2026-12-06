@@ -1,6 +1,9 @@
 import type { Company } from './auth';
+import type { SelectOption } from './pagination';
 
 export type CompanyRow = Company & {
+    is_active: boolean;
+    onboarded: boolean;
     users_count?: number;
     teams_count?: number;
 };
@@ -11,12 +14,14 @@ export type TeamRow = {
     id_company: number;
     company?: Company;
     users: { id: number; full_name: string }[];
+    id_leader: number | null;
 };
 
 export type UserRow = {
     id: number;
     full_name: string;
     email: string;
+    avatar: string | null;
     id_company: number;
     company?: Company;
     roles: { id: number; name: string }[];
@@ -27,7 +32,15 @@ export type UserRow = {
 export type RoleRow = {
     id: number;
     name: string;
+    type: 'company' | 'platform';
+    type_label: string;
     is_system: boolean;
+    /** Bloque K: null = rol global (plantilla o plataforma). */
+    id_company: number | null;
+    company_name?: string | null;
+    is_global: boolean;
+    can_update: boolean;
+    can_delete: boolean;
     permissions: string[];
     users_count: number;
 };
@@ -37,7 +50,8 @@ export type ProjectRow = {
     name: string;
     id_company: number;
     company?: Company;
-    teams: { id: number; name: string }[];
+    /** leader: nombre del líder del team (solo en la configuración del proyecto). */
+    teams: { id: number; name: string; leader: string | null }[];
     tasks_count?: number;
 };
 
@@ -62,6 +76,8 @@ export type GroupRow = {
     end_date: string | null;
     sprint_number: number | null;
     out_groups: number[];
+    /** Tareas sin cerrar (solo en la pantalla de tareas; bombita de sprints cerrados). */
+    open_tasks_count?: number;
 };
 
 export type AreaRow = {
@@ -71,11 +87,17 @@ export type AreaRow = {
     type: AreaType;
     sprint_days: number | null;
     groups: GroupRow[];
+    /** Áreas de documentos de la empresa (bloque W). */
+    id_company?: number | null;
+    is_company_wide?: boolean;
+    teams?: number[];
+    users?: number[];
 };
 
 export type TaskPriority = 'urgente' | 'alta' | 'normal' | 'baja' | 'borrar';
 
-export type UserRef = { id: number; full_name: string };
+/** avatar: URL de la foto de perfil (bloque V); puede faltar en menciones y vistos. */
+export type UserRef = { id: number; full_name: string; avatar?: string | null };
 
 export type TaskRow = {
     id: number;
@@ -89,11 +111,34 @@ export type TaskRow = {
     groups: number[];
     teams: number[];
     dependencies: number[];
-    responsibles: UserRef[];
+    /** Un solo responsable (bloque 0.2). */
+    responsible: UserRef | null;
     watchers: UserRef[];
     creator: UserRef | null;
     files?: FileRow[];
     responses?: ResponseRow[];
+};
+
+/** Columnas de la lista de tareas (config arena.task_columns). */
+export type TaskColumn =
+    | 'name'
+    | 'status'
+    | 'priority'
+    | 'responsible'
+    | 'watchers'
+    | 'start_date'
+    | 'end_date'
+    | 'hours'
+    | 'groups'
+    | 'teams'
+    | 'dependencies'
+    | 'creator';
+
+/** Preferencias de la pantalla de tareas (users.preferences). */
+export type TaskPreferences = {
+    columns: TaskColumn[];
+    /** null = por defecto (estados cerrados plegados). */
+    collapsed_statuses: number[] | null;
 };
 
 export type TaskFilters = {
@@ -143,8 +188,19 @@ export type FormRow = {
     id_status: number;
     task_name_base: string;
     task_counter: number;
+    is_accepting_responses: boolean;
     users?: number[];
     fields?: FormFieldRow[];
+};
+
+/** Campo tal como lo ve quien llena el formulario (página pública y vista previa). */
+export type FillField = {
+    id: number;
+    name: string;
+    description: string | null;
+    type: Exclude<FormFieldType, 'task_name'>;
+    is_required: boolean;
+    options: SelectOption[];
 };
 
 export type ActivityRow = {
@@ -182,6 +238,9 @@ export type DocumentRow = {
     origin: 'task' | 'comment' | 'group';
     origin_label: string;
     task_id: number | null;
+    /** null = documento de un área de la empresa (bloque W). */
+    project_id: number | null;
+    folder_id: number | null;
     created_at: string | null;
 };
 
@@ -204,4 +263,30 @@ export type PermissionGroup = {
     key: string;
     label: string;
     permissions: { name: string; label: string }[];
+};
+
+export type InvitationRow = {
+    id: number;
+    full_name: string;
+    email: string;
+    role?: string;
+    teams?: string[];
+    company?: string;
+    is_expired: boolean;
+    expires_at: string;
+    expires_at_diff: string;
+};
+
+/** Aviso de la campanita / módulo Notificaciones (bloque A). */
+export type NotificationRow = {
+    id: string;
+    event: string | null;
+    event_label: string;
+    message: string;
+    project_id: number | null;
+    project_name: string | null;
+    task_id: number | null;
+    is_read: boolean;
+    created_at: string | null;
+    created_at_diff: string | null;
 };

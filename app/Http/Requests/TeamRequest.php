@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Rules\SameCompany;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Crear y editar teams. Los miembros deben ser de la misma empresa del team.
@@ -27,6 +28,8 @@ class TeamRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'users' => ['array'],
             'users.*' => ['integer', 'distinct', SameCompany::exists(User::class, $this->companyId())],
+            // Un solo líder y debe ser uno de los miembros elegidos.
+            'id_leader' => ['nullable', 'integer', Rule::in(array_map('intval', (array) $this->input('users', [])))],
         ];
     }
 
@@ -35,7 +38,15 @@ class TeamRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['id_company' => 'empresa', 'name' => 'nombre', 'users' => 'miembros', 'users.*' => 'miembro'];
+        return ['id_company' => 'empresa', 'name' => 'nombre', 'users' => 'miembros', 'users.*' => 'miembro', 'id_leader' => 'líder'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['id_leader.in' => 'El líder debe ser uno de los miembros del team.'];
     }
 
     protected function currentCompanyId(): ?int

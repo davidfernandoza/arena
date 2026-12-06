@@ -1,20 +1,32 @@
 <script setup lang="ts">
-import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
-import { ExternalLink, Pencil, Plus, Trash2 } from '@lucide/vue';
+import { Form, Head, router, setLayoutProps } from '@inertiajs/vue3';
+import {
+    Copy,
+    ExternalLink,
+    Lock,
+    LockOpen,
+    Pencil,
+    Plus,
+    Trash2,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import FormController from '@/actions/App/Http/Controllers/FormController';
 import FormFieldController from '@/actions/App/Http/Controllers/FormFieldController';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import CopyLinkButton from '@/components/forms/CopyLinkButton.vue';
 import FormFieldEditor from '@/components/forms/FormFieldEditor.vue';
+import FormFieldInput from '@/components/forms/FormFieldInput.vue';
 import FormSettingsFields from '@/components/forms/FormSettingsFields.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useFormSheet } from '@/composables/useFormSheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
+import RichTextView from '@/components/editor/RichTextView.vue';
 import type {
+    FillField,
     FormFieldRow,
     FormFieldType,
     FormRow,
@@ -30,6 +42,8 @@ const props = defineProps<{
     formTypes: { value: string; label: string }[];
     fieldTypes: { value: FormFieldType; label: string }[];
     modelAttributes: SelectOption[];
+    /** Campos tal como los ve quien llena el formulario (vista previa, bloque G). */
+    preview: FillField[];
 }>();
 
 setLayoutProps({
@@ -40,8 +54,22 @@ setLayoutProps({
 });
 
 const { can } = usePermissions();
-const fieldSheet = useFormSheet<FormFieldRow>();
+const fieldSheet = useFormDialog<FormFieldRow>();
 const fields = computed(() => props.form.fields ?? []);
+/** Bloque G: abre o cierra la recepción de respuestas sin borrar el formulario. */
+function toggleResponses(): void {
+    router.patch(
+        FormController.toggleResponses.url(props.form.id),
+        { accepting: !props.form.is_accepting_responses },
+        { preserveScroll: true },
+    );
+}
+
+/** Bloque G: crea una copia y abre su constructor. */
+function duplicate(): void {
+    router.post(FormController.duplicate.url(props.form.id));
+}
+
 const nextPosition = computed(
     () => Math.max(-1, ...fields.value.map((field) => field.position)) + 1,
 );
@@ -57,7 +85,21 @@ const nextPosition = computed(
                     :title="form.name"
                     :description="`${form.type_label} · ${form.task_counter} respuestas`"
                 />
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
+                    <Badge
+                        :variant="
+                            form.is_accepting_responses
+                                ? 'secondary'
+                                : 'destructive'
+                        "
+                        class="self-center"
+                    >
+                        {{
+                            form.is_accepting_responses
+                                ? 'Recibiendo respuestas'
+                                : 'Recepción cerrada'
+                        }}
+                    </Badge>
                     <CopyLinkButton :url="form.public_url" />
                     <Button variant="outline" size="sm" as-child>
                         <a
@@ -67,6 +109,24 @@ const nextPosition = computed(
                             ><ExternalLink /> Abrir</a
                         >
                     </Button>
+                    <Button
+                        v-if="can('forms.update')"
+                        variant="outline"
+                        size="sm"
+                        @click="toggleResponses"
+                    >
+                        <template v-if="form.is_accepting_responses"
+                            ><Lock /> Cerrar recepción</template
+                        >
+                        <template v-else><LockOpen /> Abrir recepción</template>
+                    </Button>
+                    <Button
+                        v-if="can('forms.create')"
+                        variant="outline"
+                        size="sm"
+                        @click="duplicate"
+                        ><Copy /> Duplicar</Button
+                    >
                     <ConfirmDelete
                         v-if="can('forms.delete')"
                         :action="FormController.destroy(form.id)"
@@ -81,82 +141,127 @@ const nextPosition = computed(
                 </div>
             </div>
 
-            <div class="flex items-center justify-between">
-                <h2 class="font-semibold">Campos</h2>
-                <Button
-                    v-if="can('forms.update')"
-                    size="sm"
-                    @click="fieldSheet.create"
-                    ><Plus /> Agregar campo</Button
-                >
-            </div>
-
-            <p
-                v-if="fields.length === 0"
-                class="rounded-xl border p-8 text-center text-sm text-muted-foreground"
-            >
-                Aún no hay campos. Quien llene el formulario solo creará una
-                tarea con el nombre base.
-            </p>
-
-            <ul class="flex flex-col gap-2">
-                <li
-                    v-for="field in fields"
-                    :key="field.id"
-                    class="flex items-start gap-3 rounded-xl border p-4"
-                >
-                    <div class="flex min-w-0 flex-1 flex-col gap-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-medium">{{ field.name }}</span>
-                            <Badge variant="outline">{{
-                                field.type_label
-                            }}</Badge>
-                            <Badge v-if="field.is_required" variant="secondary"
-                                >Obligatorio</Badge
-                            >
-                        </div>
-                        <p
-                            v-if="field.description"
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{ field.description }}
-                        </p>
-                        <p
-                            v-if="field.options.length"
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{
-                                field.options
-                                    .map((option) => option.name)
-                                    .join(' · ')
-                            }}
-                        </p>
-                    </div>
-                    <template v-if="can('forms.update')">
+            <Tabs default-value="fields">
+                <TabsList>
+                    <TabsTrigger value="fields">Campos</TabsTrigger>
+                    <TabsTrigger value="preview">Vista previa</TabsTrigger>
+                </TabsList>
+                <TabsContent value="fields" class="flex flex-col gap-4 pt-2">
+                    <div class="flex justify-end">
                         <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Editar campo"
-                            @click="fieldSheet.edit(field)"
+                            v-if="can('forms.update')"
+                            size="sm"
+                            @click="fieldSheet.create"
+                            ><Plus /> Agregar campo</Button
                         >
-                            <Pencil />
-                        </Button>
-                        <ConfirmDelete
-                            :action="
-                                FormFieldController.destroy([form.id, field.id])
-                            "
-                            title="¿Eliminar este campo?"
+                    </div>
+
+                    <p
+                        v-if="fields.length === 0"
+                        class="rounded-xl border p-8 text-center text-sm text-muted-foreground"
+                    >
+                        Aún no hay campos. Quien llene el formulario solo creará
+                        una tarea con el nombre base.
+                    </p>
+
+                    <ul class="flex flex-col gap-2">
+                        <li
+                            v-for="field in fields"
+                            :key="field.id"
+                            class="flex items-start gap-3 rounded-xl border p-4"
                         >
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Eliminar campo"
-                                ><Trash2 class="text-destructive"
-                            /></Button>
-                        </ConfirmDelete>
-                    </template>
-                </li>
-            </ul>
+                            <div class="flex min-w-0 flex-1 flex-col gap-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-medium">{{
+                                        field.name
+                                    }}</span>
+                                    <Badge variant="outline">{{
+                                        field.type_label
+                                    }}</Badge>
+                                    <Badge
+                                        v-if="field.is_required"
+                                        variant="secondary"
+                                        >Obligatorio</Badge
+                                    >
+                                </div>
+                                <p
+                                    v-if="field.description"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    {{ field.description }}
+                                </p>
+                                <p
+                                    v-if="field.options.length"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    {{
+                                        field.options
+                                            .map((option) => option.name)
+                                            .join(' · ')
+                                    }}
+                                </p>
+                            </div>
+                            <template v-if="can('forms.update')">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label="Editar campo"
+                                    @click="fieldSheet.edit(field)"
+                                >
+                                    <Pencil />
+                                </Button>
+                                <ConfirmDelete
+                                    :action="
+                                        FormFieldController.destroy([
+                                            form.id,
+                                            field.id,
+                                        ])
+                                    "
+                                    title="¿Eliminar este campo?"
+                                >
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label="Eliminar campo"
+                                        ><Trash2 class="text-destructive"
+                                    /></Button>
+                                </ConfirmDelete>
+                            </template>
+                        </li>
+                    </ul>
+                </TabsContent>
+                <TabsContent value="preview" class="pt-2">
+                    <!-- Bloque G: se ve igual que el link, pero no envía nada. -->
+                    <div class="flex flex-col gap-4 rounded-xl bg-muted/40 p-4">
+                        <p class="text-xs text-muted-foreground">
+                            Así lo ve quien llena el formulario. Desde aquí no
+                            se envían respuestas.
+                        </p>
+                        <section
+                            class="flex flex-col gap-2 rounded-xl border bg-background p-6"
+                        >
+                            <h3 class="text-2xl font-semibold">
+                                {{ form.name }}
+                            </h3>
+                            <RichTextView
+                                v-if="form.description"
+                                :html="form.description"
+                            />
+                        </section>
+                        <form class="flex flex-col gap-4" @submit.prevent>
+                            <FormFieldInput
+                                v-for="field in preview"
+                                :key="field.id"
+                                :field="field"
+                                id-prefix="preview"
+                            />
+                            <Button type="button" size="lg" disabled
+                                >Enviar</Button
+                            >
+                        </form>
+                    </div>
+                </TabsContent>
+            </Tabs>
         </section>
 
         <aside
@@ -185,9 +290,10 @@ const nextPosition = computed(
         </aside>
     </div>
 
-    <FormSheet
+    <FormDialog
         v-model:open="fieldSheet.open.value"
         :title="fieldSheet.editing.value ? 'Editar campo' : 'Nuevo campo'"
+        size="xl"
     >
         <FormFieldEditor
             :key="fieldSheet.editing.value?.id ?? 'new'"
@@ -198,5 +304,5 @@ const nextPosition = computed(
             :model-attributes="modelAttributes"
             @saved="fieldSheet.close"
         />
-    </FormSheet>
+    </FormDialog>
 </template>

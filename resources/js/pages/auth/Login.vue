@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/login';
+import { register } from '@/routes';
 import { request } from '@/routes/password';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 
@@ -100,5 +101,10 @@ defineProps<{
                 Iniciar sesión
             </Button>
         </div>
+
+        <p class="text-center text-sm text-muted-foreground">
+            ¿No tienes cuenta?
+            <TextLink :href="register()" :tabindex="6">Regístrate</TextLink>
+        </p>
     </Form>
 </template>

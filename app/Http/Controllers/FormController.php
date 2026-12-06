@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Forms\DuplicateForm;
 use App\Enums\AttributeType;
 use App\Enums\FormType;
 use App\Http\Requests\FormSettingsRequest;
@@ -45,10 +46,7 @@ class FormController extends Controller
     public function store(FormSettingsRequest $request): RedirectResponse
     {
         $form = DB::transaction(function () use ($request): Form {
-            $form = Form::create([
-                ...$request->safe()->only(['name', 'description', 'type', 'task_name_base', 'id_group', 'id_status']),
-                'id_company' => $request->companyId(),
-            ]);
+            $form = Form::create($request->attributesForForm());
             $form->syncPivot($form->users(), $this->allowedUsers($request));
 
             return $form;
@@ -66,6 +64,7 @@ class FormController extends Controller
      * - Revisa FormPolicy::view.
      * - Carga campos con opciones y usuarios permitidos.
      * - Envía opciones para editar configuración y para crear campos.
+     * - Envía "preview": los campos tal como los ve quien llena (vista previa, bloque G).
      *
      * Parámetros:
      * - $form: formulario de la ruta.
@@ -78,7 +77,7 @@ class FormController extends Controller
      * - Ruta GET /forms/{form}.
      *
      * A quién llama este método y para qué:
-     * - settingsOptions(), AttributeType::options(), ModelAttribute.
+     * - settingsOptions(), AttributeType::options(), ModelAttribute, Form::fillFields().
      */
     public function show(Form $form, #[CurrentUser] User $actor): Response
     {
@@ -88,6 +87,7 @@ class FormController extends Controller
 
         return Inertia::render('forms/Show', [
             'form' => new FormResource($form),
+            'preview' => fn () => $form->fillFields(),
             ...$this->settingsOptions($actor),
             'fieldTypes' => fn () => array_values(array_filter(
                 AttributeType::options(),
@@ -101,14 +101,74 @@ class FormController extends Controller
     public function update(FormSettingsRequest $request, Form $form): RedirectResponse
     {
         DB::transaction(function () use ($request, $form): void {
-            $form->update([
-                ...$request->safe()->only(['name', 'description', 'type', 'task_name_base', 'id_group', 'id_status']),
-                'id_company' => $request->companyId(),
-            ]);
+            $form->update($request->attributesForForm());
             $form->syncPivot($form->users(), $this->allowedUsers($request));
         });
 
         return $this->backWithSuccess('Formulario actualizado.');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Crea una copia del formulario y abre su constructor (bloque G).
+     *
+     * Paso a paso:
+     * - Revisa que pueda ver el original (FormPolicy::view) y crear (FormPolicy::create).
+     * - Copia con DuplicateForm y redirige a la copia.
+     *
+     * Parámetros:
+     * - $form: formulario original.
+     * - $duplicateForm: acción que hace la copia.
+     *
+     * Retorna:
+     * - RedirectResponse: al constructor de la copia, con mensaje.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta POST /forms/{form}/duplicate (botón "Duplicar").
+     *
+     * A quién llama este método y para qué:
+     * - DuplicateForm::handle().
+     */
+    public function duplicate(Form $form, DuplicateForm $duplicateForm): RedirectResponse
+    {
+        Gate::authorize('view', $form);
+        Gate::authorize('create', Form::class);
+
+        $copy = $duplicateForm->handle($form);
+
+        return $this->redirectWithSuccess(route('forms.show', $copy), 'Formulario duplicado. Esta es la copia; tiene su propio link.');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Abre o cierra la recepción de respuestas sin borrar el formulario (bloque G).
+     *   Cerrado, el link muestra un aviso y no deja enviar.
+     *
+     * Paso a paso:
+     * - Revisa FormPolicy::update.
+     * - Guarda is_accepting_responses según "accepting" (true/false).
+     *
+     * Parámetros:
+     * - $request: "accepting".
+     * - $form: formulario de la ruta.
+     *
+     * Retorna:
+     * - RedirectResponse: vuelve atrás con mensaje.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta PATCH /forms/{form}/responses (botón "Cerrar/Abrir recepción").
+     *
+     * A quién llama este método y para qué:
+     * - Form::update() (queda en la actividad por RecordsActivity).
+     */
+    public function toggleResponses(Request $request, Form $form): RedirectResponse
+    {
+        Gate::authorize('update', $form);
+
+        $accepting = $request->boolean('accepting');
+        $form->update(['is_accepting_responses' => $accepting]);
+
+        return $this->backWithSuccess($accepting ? 'El formulario vuelve a recibir respuestas.' : 'El formulario ya no recibe respuestas.');
     }
 
     public function destroy(Form $form): RedirectResponse

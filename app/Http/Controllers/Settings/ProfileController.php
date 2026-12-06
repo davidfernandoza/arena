@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\Files\ReplaceImage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
@@ -26,17 +27,38 @@ class ProfileController extends Controller
     }
 
     /**
-     * Update the user's profile information.
+     * Qué hace (simple):
+     * - Guarda nombre, correo y foto de perfil de la persona.
+     *
+     * Paso a paso:
+     * - Llena nombre y correo (si cambia el correo, hay que verificarlo otra vez).
+     * - Guarda el usuario.
+     * - ReplaceImage pone la foto nueva o la quita si se marcó "Quitar".
+     *
+     * Parámetros:
+     * - $request: full_name, email, avatar (imagen opcional), remove_avatar.
+     * - $replaceImage: acción que guarda la foto.
+     *
+     * Retorna:
+     * - RedirectResponse: vuelve a Perfil con aviso.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta PATCH /settings/profile.
+     *
+     * A quién llama este método y para qué:
+     * - ReplaceImage::handle().
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, ReplaceImage $replaceImage): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $request->user()->fill($request->safe()->except(['avatar', 'remove_avatar']));
 
         if ($request->user()->isDirty('email')) {
             $request->user()->email_verified_at = null;
         }
 
         $request->user()->save();
+
+        $replaceImage->handle($request->user(), 'id_avatar_file', $request->file('avatar'), $request->boolean('remove_avatar'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 

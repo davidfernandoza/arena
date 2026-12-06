@@ -2,6 +2,8 @@
 
 namespace App\Actions\Tasks;
 
+use App\Actions\Notifications\NotifyProjectEvent;
+use App\Enums\NotificationEvent;
 use App\Models\Project;
 use App\Models\Status;
 use App\Models\Task;
@@ -10,7 +12,10 @@ use Illuminate\Support\Facades\DB;
 
 class CreateTask
 {
-    public function __construct(private SaveTaskRelations $saveTaskRelations) {}
+    public function __construct(
+        private SaveTaskRelations $saveTaskRelations,
+        private NotifyProjectEvent $notify,
+    ) {}
 
     /**
      * Qué hace (simple):
@@ -27,7 +32,7 @@ class CreateTask
      * - $project: proyecto ya autorizado.
      * - $status: estado inicial (del mismo proyecto, validado antes).
      * - $attributes: name, description, priority, start_date, end_date, hours.
-     * - $relations: groups, responsibles, watchers, teams, dependencies (ids validados).
+     * - $relations: groups, watchers, teams, dependencies (ids validados) y responsible (id o null).
      * - $creator: opcional; null en formularios llenados por invitados u otra empresa.
      *
      * Retorna:
@@ -40,11 +45,11 @@ class CreateTask
      * - SaveTaskRelations::handle().
      *
      * @param  array<string, mixed>  $attributes
-     * @param  array<string, array<int, int>>  $relations
+     * @param  array{groups?: array<int, int>, watchers?: array<int, int>, teams?: array<int, int>, dependencies?: array<int, int>, responsible?: int|null}  $relations
      */
-    public function handle(Project $project, Status $status, array $attributes, array $relations, ?User $creator = null): Task
+    public function handle(Project $project, Status $status, array $attributes, array $relations, ?User $creator = null, NotificationEvent $event = NotificationEvent::TaskCreated): Task
     {
-        return DB::transaction(function () use ($project, $status, $attributes, $relations, $creator): Task {
+        return DB::transaction(function () use ($project, $status, $attributes, $relations, $creator, $event): Task {
             $task = new Task($attributes);
             $task->id_project = $project->id;
             $task->id_status = $status->id;
@@ -52,6 +57,10 @@ class CreateTask
             $task->save();
 
             $this->saveTaskRelations->handle($task, $relations, $creator?->id);
+
+            // Bloque A: el responsable ya recibe "tarea asignada" (SaveTaskRelations).
+            $responsible = $relations['responsible'] ?? null;
+            $this->notify->forTask($event, $task, [], [], $responsible === null ? [] : [(int) $responsible]);
 
             return $task;
         });

@@ -13,9 +13,9 @@ interface FileOwner
 {
     /**
      * Proyecto al que pertenece (se guarda en model_has_file.id_project para el módulo
-     * de Documentos).
+     * de Documentos). null = carpeta de un área de documentos de la empresa (bloque W).
      */
-    public function projectId(): int;
+    public function projectId(): ?int;
 
     /**
      * Si el usuario puede ver al dueño (y por lo tanto sus archivos).

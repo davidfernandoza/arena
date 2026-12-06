@@ -25,6 +25,7 @@ class SelectOptions
      *
      * Parámetros:
      * - $actor: usuario logueado.
+     * - $companyOnly: true = solo roles de compañía aunque sea de plataforma (invitaciones).
      *
      * Retorna:
      * - array<array{value:int,label:string}>.
@@ -82,26 +83,69 @@ class SelectOptions
      * - Lista de teams que el actor puede ver (el filtro por empresa es automático).
      *
      * Paso a paso:
-     * - Consulta Team (CompanyScope filtra la empresa).
+     * - Consulta Team (CompanyScope filtra la empresa) con su líder.
+     * - Agrega el nombre del líder (o null) para mostrarlo al asignar teams a un proyecto.
      *
      * Parámetros:
      * - Ninguno.
      *
      * Retorna:
-     * - array<array{value:int,label:string,company_id:int}>.
+     * - array<array{value:int,label:string,company_id:int,leader:string|null}>.
      *
      * Quién llama a este método y para qué:
      * - UserController::index(): elegir teams del usuario.
+     * - ProjectController::index()/show(): elegir teams y ver sus líderes.
      *
      * A quién llama este método y para qué:
-     * - Team (con CompanyScope).
+     * - Team (con CompanyScope) y Team::leaders().
      *
-     * @return array<int, array{value: int, label: string, company_id: int}>
+     * @return array<int, array{value: int, label: string, company_id: int, leader: string|null}>
      */
     public static function teams(): array
     {
-        return Team::query()->orderBy('name')->get(['id', 'name', 'id_company'])
-            ->map(fn (Team $team): array => ['value' => $team->id, 'label' => $team->name, 'company_id' => $team->id_company])
+        return Team::query()->with('leaders:id,full_name')->orderBy('name')->get(['id', 'name', 'id_company'])
+            ->map(fn (Team $team): array => [
+                'value' => $team->id,
+                'label' => $team->name,
+                'company_id' => $team->id_company,
+                'leader' => $team->leaders->first()?->full_name,
+            ])
+            ->values()->all();
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Lista de proyectos que el actor puede usar en "Copiar configuración de…" al crear
+     *   un proyecto (bloque U), con sus teams para precargarlos en pantalla.
+     *
+     * Paso a paso:
+     * - Usa Project::visibleTo() (por sus teams, o todos con projects.view-all); el
+     *   CompanyScope limita la empresa.
+     * - Devuelve id, nombre, empresa e ids de sus teams.
+     *
+     * Parámetros:
+     * - $actor: usuario logueado.
+     *
+     * Retorna:
+     * - array<array{value:int,label:string,company_id:int,teams:array<int,int>}>.
+     *
+     * Quién llama a este método y para qué:
+     * - ProjectController::index(): desplegable del formulario "Nuevo proyecto".
+     *
+     * A quién llama este método y para qué:
+     * - Project::scopeVisibleTo() y relación teams().
+     *
+     * @return array<int, array{value: int, label: string, company_id: int, teams: array<int, int>}>
+     */
+    public static function projectsToCopy(User $actor): array
+    {
+        return Project::query()->visibleTo($actor)->with('teams:id')->orderBy('name')->get(['id', 'name', 'id_company'])
+            ->map(fn (Project $project): array => [
+                'value' => $project->id,
+                'label' => $project->name,
+                'company_id' => $project->id_company,
+                'teams' => $project->teams->map(fn (Team $team): int => $team->id)->values()->all(),
+            ])
             ->values()->all();
     }
 
@@ -115,24 +159,26 @@ class SelectOptions
      * - Arma la etiqueta "Proyecto / Área / Grupo".
      *
      * Parámetros:
-     * - Ninguno.
+     * - $projectId: si viene, solo los grupos de ese proyecto (pestaña Formularios del
+     *   proyecto, bloque U).
      *
      * Retorna:
      * - array de { value, label, project_id, company_id }.
      *
      * Quién llama a este método y para qué:
-     * - FormController (formulario de configuración).
+     * - FormController (formulario de configuración y pestaña del proyecto).
      *
      * A quién llama este método y para qué:
      * - Project con areas.groups.
      *
      * @return array<int, array{value: int, label: string, project_id: int, company_id: int}>
      */
-    public static function groups(): array
+    public static function groups(?int $projectId = null): array
     {
         $options = [];
+        $projects = Project::query()->with('areas.groups')->when($projectId !== null, fn ($query) => $query->whereKey($projectId));
 
-        foreach (Project::query()->with('areas.groups')->orderBy('name')->get() as $project) {
+        foreach ($projects->orderBy('name')->get() as $project) {
             foreach ($project->areas as $area) {
                 foreach ($area->groups as $group) {
                     $options[] = [
@@ -149,14 +195,16 @@ class SelectOptions
     }
 
     /**
-     * Estados de los proyectos de la empresa, con su proyecto para filtrarlos en pantalla.
+     * Estados de los proyectos de la empresa (o de uno solo si viene $projectId), con su
+     * proyecto para filtrarlos en pantalla.
      *
      * @return array<int, array{value: int, label: string, project_id: int}>
      */
-    public static function statuses(): array
+    public static function statuses(?int $projectId = null): array
     {
         return Status::query()
             ->whereIn('id_project', Project::query()->select('id'))
+            ->when($projectId !== null, fn ($query) => $query->where('id_project', $projectId))
             ->orderBy('position')
             ->get(['id', 'name', 'id_project'])
             ->map(fn (Status $status): array => ['value' => $status->id, 'label' => $status->name, 'project_id' => $status->id_project])
@@ -169,28 +217,34 @@ class SelectOptions
      * - Lista de roles que el actor puede asignar.
      *
      * Paso a paso:
-     * - Si no es de plataforma, quita los roles de plataforma (companies.view-all).
+     * - Si no es de plataforma: solo roles globales y los de su empresa (bloque K), y
+     *   solo de compañía (type = company).
+     * - Plataforma: todos (o solo de compañía con $companyOnly). Cada opción trae
+     *   company_id para que la pantalla muestre solo los de la empresa elegida.
      *
      * Parámetros:
      * - $actor: usuario logueado.
+     * - $companyOnly: true = solo roles de compañía (invitar).
      *
      * Retorna:
-     * - array<array{value:int,label:string}>.
+     * - array<array{value:int,label:string,company_id:int|null}>.
      *
      * Quién llama a este método y para qué:
-     * - UserController::index(): elegir roles del usuario.
+     * - UserController::index() y OnboardingController: elegir roles del usuario o de
+     *   la invitación.
      *
      * A quién llama este método y para qué:
-     * - Role::scopePlatform(): identifica roles de plataforma.
+     * - Role::scopeAvailableTo() y Role::scopeCompany().
      *
-     * @return array<int, array{value: int, label: string}>
+     * @return array<int, array{value: int, label: string, company_id: int|null}>
      */
-    public static function roles(User $actor): array
+    public static function roles(User $actor, bool $companyOnly = false): array
     {
         return Role::query()
-            ->when(! $actor->isPlatformUser(), fn ($query) => $query->whereNotIn('id', Role::query()->platform()->select('id')))
-            ->orderBy('name')->get(['id', 'name'])
-            ->map(fn (Role $role): array => ['value' => (int) $role->getKey(), 'label' => $role->name])
+            ->unless($actor->isPlatformUser(), fn ($query) => $query->availableTo($actor->id_company))
+            ->when($companyOnly || ! $actor->isPlatformUser(), fn ($query) => $query->company())
+            ->orderBy('name')->get(['id', 'name', 'id_company'])
+            ->map(fn (Role $role): array => ['value' => (int) $role->getKey(), 'label' => $role->name, 'company_id' => $role->id_company])
             ->values()->all();
     }
 }

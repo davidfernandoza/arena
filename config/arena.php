@@ -42,7 +42,7 @@ return [
             'status', 'tasks', 'comments', 'files', 'forms',
         ],
         'actions' => ['view', 'create', 'update', 'delete'],
-        'extra_permissions' => ['companies.view-all', 'projects.view-all', 'tasks.view-all', 'activity.view'],
+        'extra_permissions' => ['companies.view-all', 'projects.view-all', 'tasks.view-all', 'activity.view', 'documents.view-all'],
     ],
 
     /*
@@ -55,6 +55,34 @@ return [
     'super_admin_role' => env('ARENA_SUPER_ADMIN_ROLE', 'super-administrador'),
 
     'company_admin_role' => env('ARENA_COMPANY_ADMIN_ROLE', 'administrador'),
+
+    /*
+    | Otros roles de compañía que crea el seeder (plantillas que el administrador de
+    | una empresa puede asignar). Se crean una sola vez con estos permisos; después se
+    | editan desde la pantalla Roles (solo plataforma) y el seeder no pisa esos cambios.
+    | Tampoco se pueden borrar ni renombrar (son roles del sistema).
+    | Nunca incluir companies.view-all: es exclusivo de roles de plataforma.
+    */
+
+    'company_role_templates' => [
+        'product manager' => [
+            'teams.view', 'users.view',
+            'projects.view', 'projects.create', 'projects.update', 'projects.delete', 'projects.view-all',
+            'status.view', 'status.create', 'status.update', 'status.delete',
+            'areas.view', 'areas.create', 'areas.update', 'areas.delete',
+            'groups.view', 'groups.create', 'groups.update', 'groups.delete',
+            'tasks.view', 'tasks.create', 'tasks.update', 'tasks.delete', 'tasks.view-all',
+            'comments.view', 'comments.create', 'comments.update', 'comments.delete',
+            'files.view', 'files.create', 'files.update', 'files.delete',
+            'forms.view', 'forms.create', 'forms.update', 'forms.delete',
+            'activity.view',
+        ],
+        'cliente' => [
+            'projects.view', 'tasks.view',
+            'comments.view', 'comments.create',
+            'files.view', 'files.create',
+        ],
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -99,6 +127,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Columnas de la lista de tareas (bloque 0.3)
+    |--------------------------------------------------------------------------
+    |
+    | Orden por defecto. Cada persona puede quitar, poner y reordenar columnas; se
+    | guarda en users.preferences["tasks.columns"]. "name" (título) siempre se muestra.
+    | La descripción nunca va en la lista.
+    |
+    */
+
+    'task_columns' => [
+        'name', 'status', 'priority', 'responsible', 'watchers', 'start_date', 'end_date',
+        'hours', 'groups', 'teams', 'dependencies', 'creator',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Archivos
     |--------------------------------------------------------------------------
     |
@@ -117,9 +161,32 @@ return [
         'max_per_upload' => (int) env('ARENA_FILES_MAX_PER_UPLOAD', 10),
         'extensions' => [
             'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'txt', 'csv',
-            'png', 'jpg', 'jpeg', 'gif', 'webp', 'zip',
+            'png', 'jpg', 'jpeg', 'gif', 'webp', 'zip', 'md', 'json',
         ],
         'inline' => ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf'],
+        // Visores en línea (bloque W): tope para leer un archivo en el navegador (texto,
+        // Markdown, Word, Excel). Más grande = solo descargar.
+        'preview_max_kb' => (int) env('ARENA_FILES_PREVIEW_MAX_KB', 5120),
+        // Excel: máximo de filas por hoja que se muestran en el visor.
+        'preview_max_rows' => (int) env('ARENA_FILES_PREVIEW_MAX_ROWS', 500),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Imágenes de perfil (avatar del usuario y logo de la empresa)
+    |--------------------------------------------------------------------------
+    |
+    | El navegador recorta la imagen en un cuadrado de "size" px antes de subirla.
+    | El servidor igual valida tipo real, extensión, tamaño y medidas máximas.
+    | Se guardan en el mismo disco privado de "files" y se sirven por la app.
+    |
+    */
+
+    'images' => [
+        'size' => 512,
+        'max_kb' => (int) env('ARENA_IMAGES_MAX_KB', 2048),
+        'max_dimension' => 2048,
+        'extensions' => ['png', 'jpg', 'jpeg', 'webp'],
     ],
 
     /*
@@ -156,7 +223,7 @@ return [
     */
 
     'activity' => [
-        'hidden' => ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'uuid'],
+        'hidden' => ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'uuid', 'token_hash', 'preferences'],
         // Cuántos registros se muestran en la pestaña Actividad de una tarea.
         'task_limit' => (int) env('ARENA_ACTIVITY_TASK_LIMIT', 50),
     ],
@@ -168,6 +235,76 @@ return [
     'dashboard' => [
         'due_soon_days' => (int) env('ARENA_DASHBOARD_DUE_SOON_DAYS', 7),
         'tasks_limit' => (int) env('ARENA_DASHBOARD_TASKS_LIMIT', 20),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Registro, asistente de empresa e invitaciones
+    |--------------------------------------------------------------------------
+    |
+    | onboarding_steps: pasos del asistente en orden (el pago con Efipay, cuando
+    | llegue, será un paso más en esta lista). temporary_company_name: nombre con el
+    | que nace la empresa al registrarse (:name = nombre de la persona); el paso 1 lo
+    | cambia. invitations.expire_days: días que dura un enlace de invitación.
+    | invitations.throttle: intentos por minuto por IP al abrir/aceptar invitaciones.
+    |
+    */
+
+    'onboarding_steps' => ['company', 'teams', 'users', 'projects'],
+
+    'temporary_company_name' => 'Empresa de :name',
+
+    'invitations' => [
+        'expire_days' => (int) env('ARENA_INVITATIONS_EXPIRE_DAYS', 7),
+        'throttle' => (int) env('ARENA_INVITATIONS_THROTTLE', 10),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notificaciones (bloque A)
+    |--------------------------------------------------------------------------
+    |
+    | default_rules: a quién se avisa por cada evento si el proyecto nunca guardó
+    | sus propias reglas (valores de App\Enums\NotificationRecipient).
+    | default_channels: cómo recibe cada persona cada evento si no lo cambió en
+    | Configuración → Notificaciones (app = campanita, mail = correo).
+    | due_soon_days: días antes de la fecha de entrega para el aviso "entrega próxima".
+    | recent: cuántos avisos muestra la campanita.
+    |
+    */
+
+    'notifications' => [
+        'default_rules' => [
+            'task_created' => ['responsible'],
+            'task_assigned' => ['responsible'],
+            'status_changed' => ['responsible', 'creator', 'watchers'],
+            'task_closed' => ['responsible', 'creator', 'watchers'],
+            'comment_created' => ['responsible', 'creator', 'watchers'],
+            'mentioned' => ['mentioned'],
+            'file_attached' => ['responsible', 'watchers'],
+            'due_soon' => ['responsible'],
+            'overdue' => ['responsible', 'creator'],
+            'form_task_created' => ['project_teams'],
+            'sprint_closed' => ['project_teams'],
+            'sprint_started' => ['project_teams'],
+        ],
+        'default_channels' => [
+            'task_created' => ['app' => true, 'mail' => false],
+            'task_assigned' => ['app' => true, 'mail' => true],
+            'status_changed' => ['app' => true, 'mail' => false],
+            'task_closed' => ['app' => true, 'mail' => false],
+            'comment_created' => ['app' => true, 'mail' => false],
+            'mentioned' => ['app' => true, 'mail' => true],
+            'file_attached' => ['app' => true, 'mail' => false],
+            'due_soon' => ['app' => true, 'mail' => true],
+            'overdue' => ['app' => true, 'mail' => true],
+            'form_task_created' => ['app' => true, 'mail' => false],
+            'sprint_closed' => ['app' => true, 'mail' => false],
+            'sprint_started' => ['app' => true, 'mail' => false],
+            'added_to_team' => ['app' => true, 'mail' => true],
+        ],
+        'due_soon_days' => (int) env('ARENA_NOTIFICATIONS_DUE_SOON_DAYS', 1),
+        'recent' => 10,
     ],
 
 ];

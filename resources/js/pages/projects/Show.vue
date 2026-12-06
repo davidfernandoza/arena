@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { ListTodo, Pencil, Trash2 } from '@lucide/vue';
+import { Crown, ListTodo, Pencil, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import AreasPanel from '@/components/projects/AreasPanel.vue';
+import NotificationRulesPanel from '@/components/projects/NotificationRulesPanel.vue';
 import ProjectTabs from '@/components/projects/ProjectTabs.vue';
 import StatusesPanel from '@/components/projects/StatusesPanel.vue';
+import TeamLeaders from '@/components/teams/TeamLeaders.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +34,11 @@ const props = defineProps<{
     areas: AreaRow[];
     teamOptions: SelectOption[];
     areaTypes: { value: AreaType; label: string }[];
+    /** Avisos del proyecto (bloque A). */
+    notificationRules: Record<string, string[]>;
+    notificationDefaults: boolean;
+    notificationEvents: { value: string; label: string }[];
+    notificationRecipients: { value: string; label: string }[];
 }>();
 
 setLayoutProps({
@@ -78,8 +85,16 @@ const teamChoices = computed(() =>
                         v-for="team in project.teams"
                         :key="team.id"
                         variant="secondary"
+                        :title="
+                            team.leader
+                                ? `Líder: ${team.leader}`
+                                : 'Team sin líder'
+                        "
                     >
                         {{ team.name }}
+                        <template v-if="team.leader">
+                            · <Crown class="size-3" /> {{ team.leader }}
+                        </template>
                     </Badge>
                     <span
                         v-if="!project.teams.length"
@@ -120,6 +135,7 @@ const teamChoices = computed(() =>
             <TabsList>
                 <TabsTrigger value="statuses">Estados</TabsTrigger>
                 <TabsTrigger value="areas">Áreas y grupos</TabsTrigger>
+                <TabsTrigger value="notifications">Avisos</TabsTrigger>
             </TabsList>
             <TabsContent value="statuses" class="pt-4">
                 <StatusesPanel :project-id="project.id" :statuses="statuses" />
@@ -131,10 +147,20 @@ const teamChoices = computed(() =>
                     :area-types="areaTypes"
                 />
             </TabsContent>
+            <TabsContent value="notifications" class="pt-4">
+                <NotificationRulesPanel
+                    :project-id="project.id"
+                    :rules="notificationRules"
+                    :uses-defaults="notificationDefaults"
+                    :events="notificationEvents"
+                    :recipients="notificationRecipients"
+                    :can-edit="can('projects.update')"
+                />
+            </TabsContent>
         </Tabs>
     </div>
 
-    <FormSheet v-model:open="editOpen" title="Editar proyecto">
+    <FormDialog v-model:open="editOpen" title="Editar proyecto">
         <Form
             v-bind="ProjectController.update.form(project.id)"
             class="flex flex-col gap-4"
@@ -160,10 +186,11 @@ const teamChoices = computed(() =>
                     :options="teamChoices"
                     placeholder="Elegir teams"
                 />
+                <TeamLeaders :selected="teams" :options="teamChoices" />
                 <InputError :message="errors.teams ?? errors['teams.0']" />
             </div>
 
             <Button type="submit" :disabled="processing">Guardar</Button>
         </Form>
-    </FormSheet>
+    </FormDialog>
 </template>

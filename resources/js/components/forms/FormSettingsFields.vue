@@ -1,17 +1,21 @@
 <script setup lang="ts">
 /**
  * Campos de configuración de un formulario (van dentro de un <Form> de Inertia):
- * empresa (solo plataforma), nombre, descripción, tipo, nombre base de la tarea,
+ * empresa (solo plataforma), nombre, descripción con formato (bloque X), tipo, nombre base de la tarea,
  * grupo y estado destino (del mismo proyecto) y personas permitidas si es cerrado.
  */
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import SelectField from '@/components/common/SelectField.vue';
 import InputError from '@/components/InputError.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import type { FormRow, SelectOption } from '@/types';
+
+// El editor (TipTap) es pesado: se descarga solo cuando se necesita.
+const RichTextEditor = defineAsyncComponent(
+    () => import('@/components/editor/RichTextEditor.vue'),
+);
 
 type GroupOption = SelectOption & { project_id: number };
 type StatusOption = SelectOption & { project_id: number };
@@ -27,6 +31,7 @@ const props = defineProps<{
 }>();
 
 const companyId = ref<number | null>(props.form?.id_company ?? null);
+const description = ref<string>(props.form?.description ?? '');
 const type = ref<string>(props.form?.type ?? 'public');
 const groupId = ref<number | null>(props.form?.id_group ?? null);
 const statusId = ref<number | null>(props.form?.id_status ?? null);
@@ -88,13 +93,11 @@ watch(projectId, () => {
     </div>
 
     <div class="grid gap-2">
-        <Label for="form-description"
-            >Descripción (la ve quien llena el formulario)</Label
-        >
-        <Textarea
-            id="form-description"
+        <Label>Descripción (la ve quien llena el formulario)</Label>
+        <RichTextEditor
+            v-model="description"
             name="description"
-            :default-value="form?.description ?? ''"
+            placeholder="Explica para qué es el formulario..."
         />
         <InputError :message="errors.description" />
     </div>

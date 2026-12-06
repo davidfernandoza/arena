@@ -21,6 +21,7 @@ return [
         'task' => 'la tarea',
         'comment' => 'un comentario',
         'form' => 'el formulario',
+        'invitation' => 'la invitación de',
     ],
 
     'module_names' => [
@@ -34,11 +35,13 @@ return [
         'task' => 'Tareas',
         'comment' => 'Comentarios',
         'form' => 'Formularios',
+        'invitation' => 'Invitaciones',
     ],
 
     'relations' => [
         'users' => 'personas',
         'teams' => 'teams',
+        'leader' => 'líder',
         'groups' => 'grupos',
         'outGroups' => 'grupos dependientes',
         'dependencies' => 'dependencias',
@@ -67,6 +70,13 @@ return [
         'sprint_number' => 'número de sprint',
         'comment' => 'comentario',
         'task_name_base' => 'nombre base de la tarea',
+        'is_active' => 'activa',
+        'id_role' => 'rol',
+        'expires_at' => 'vence',
+        'id_owner' => 'dueño',
+        'onboarding_step' => 'paso del asistente',
+        'onboarded_at' => 'asistente terminado',
+        'invited_by' => 'invitado por',
     ],
 
 ];

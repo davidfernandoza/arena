@@ -1,6 +1,8 @@
 export type Company = {
     id: number;
     name: string;
+    /** URL del logo (bloque V) o null. */
+    logo?: string | null;
 };
 
 export type User = {
@@ -8,7 +10,7 @@ export type User = {
     id_company: number;
     full_name: string;
     email: string;
-    avatar?: string;
+    avatar?: string | null;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
     company?: Company;

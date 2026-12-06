@@ -20,6 +20,9 @@ class DocumentFilterRequest extends FormRequest
             'folder' => ['nullable', 'integer'],
             'origin' => ['nullable', Rule::in(['task', 'comment', 'group'])],
             'search' => ['nullable', 'string', 'max:255'],
+            // Módulo Documentos de la empresa (bloque W).
+            'company' => ['nullable', 'integer'],
+            'project' => ['nullable', 'integer'],
         ];
     }
 }

@@ -22,7 +22,7 @@ class CommentResource extends JsonResource
         return [
             'id' => $this->id,
             'comment' => $this->comment,
-            'author' => $this->whenLoaded('author', fn () => $this->author?->only(['id', 'full_name'])),
+            'author' => $this->whenLoaded('author', fn () => $this->author?->toRef()),
             'created_at' => $this->created_at?->toIso8601String(),
             'created_at_diff' => $this->created_at?->diffForHumans(),
             'edited' => $this->updated_at !== null && $this->created_at !== null && $this->updated_at->greaterThan($this->created_at),

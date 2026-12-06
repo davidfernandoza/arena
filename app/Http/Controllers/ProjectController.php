@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\Projects\CreateProject;
 use App\Enums\AreaType;
+use App\Enums\NotificationEvent;
+use App\Enums\NotificationRecipient;
 use App\Http\Requests\ProjectRequest;
 use App\Http\Resources\AreaResource;
 use App\Http\Resources\ProjectResource;
@@ -33,6 +35,7 @@ class ProjectController extends Controller
      * - Revisa projects.view.
      * - Aplica Project::visibleTo() (regla única), búsqueda y paginación.
      * - Envía opciones de teams y empresas para el formulario.
+     * - Envía los proyectos que se pueden usar en "Copiar configuración de…" (bloque U).
      *
      * Parámetros:
      * - $request: "search" y "page".
@@ -64,6 +67,7 @@ class ProjectController extends Controller
             'projects' => ProjectResource::collection($projects),
             'teamOptions' => fn () => SelectOptions::teams(),
             'companyOptions' => fn () => SelectOptions::companies($actor),
+            'copyOptions' => fn () => $actor->can('projects.create') ? SelectOptions::projectsToCopy($actor) : [],
         ]);
     }
 
@@ -73,7 +77,14 @@ class ProjectController extends Controller
             $request->companyId(),
             $request->string('name')->toString(),
             array_map('intval', $request->validated('teams', [])),
+            $request->copySource(),
         );
+
+        // Desde el asistente de empresa nueva se queda en el asistente (paso 4).
+        $user = $request->user();
+        if ($user instanceof User && $user->needsOnboarding()) {
+            return $this->backWithSuccess('Proyecto creado.');
+        }
 
         return $this->redirectWithSuccess(route('projects.show', $project), 'Proyecto creado.');
     }
@@ -103,13 +114,21 @@ class ProjectController extends Controller
     {
         Gate::authorize('view', $project);
 
-        $project->load(['teams:id,name', 'areas.groups.outGroups:id']);
+        $project->load(['teams:id,name', 'teams.leaders:id,full_name', 'areas.groups.outGroups:id']);
 
         return Inertia::render('projects/Show', [
             'project' => new ProjectResource($project),
             'statuses' => StatusResource::collection($project->statuses()->withCount('tasks')->get()),
             'areas' => AreaResource::collection($project->areas),
             'teamOptions' => fn () => SelectOptions::teams(),
+            // Avisos del proyecto (bloque A): matriz evento × destinatario.
+            'notificationRules' => fn () => array_map(
+                fn (array $recipients): array => array_map(fn (NotificationRecipient $recipient): string => $recipient->value, $recipients),
+                $project->notificationRecipients(),
+            ),
+            'notificationDefaults' => fn () => ! $project->hasCustomNotificationRules(),
+            'notificationEvents' => fn () => array_map(fn (NotificationEvent $event): array => ['value' => $event->value, 'label' => $event->label()], NotificationEvent::projectEvents()),
+            'notificationRecipients' => fn () => NotificationRecipient::options(),
             'areaTypes' => fn () => array_map(fn (AreaType $type): array => [
                 'value' => $type->value,
                 'label' => __("areas.types.{$type->value}"),

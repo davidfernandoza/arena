@@ -2,9 +2,11 @@
 /**
  * Selector múltiple con buscador (ej. miembros de un team).
  * Funciona con el componente <Form> de Inertia: genera inputs ocultos "name[]".
+ * Se cierra con "Listo", clic afuera o Esc. Emite "close" al cerrarse (para guardar
+ * en el lugar, bloque 0.1).
  */
 import { Check, ChevronsUpDown, X } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,16 +30,26 @@ const props = withDefaults(
         name?: string;
         placeholder?: string;
         emptyText?: string;
+        /** Se ve como texto (nombres elegidos) en vez de botón con etiquetas (detalle de tarea). */
+        ghost?: boolean;
     }>(),
     {
         name: undefined,
         placeholder: 'Seleccionar...',
         emptyText: 'Sin resultados.',
+        ghost: false,
     },
 );
 
 const selected = defineModel<number[]>({ default: () => [] });
+const emit = defineEmits<{ close: [] }>();
 const open = ref(false);
+
+watch(open, (isOpen) => {
+    if (!isOpen) {
+        emit('close');
+    }
+});
 
 const selectedOptions = computed(() =>
     props.options.filter((option) => selected.value.includes(option.value)),
@@ -64,18 +76,32 @@ function toggle(value: number): void {
             <PopoverTrigger as-child>
                 <Button
                     type="button"
-                    variant="outline"
+                    :variant="ghost ? 'ghost' : 'outline'"
                     role="combobox"
                     class="w-full justify-between font-normal"
+                    :class="{ 'h-auto min-h-8 px-2 py-1 text-left': ghost }"
                 >
-                    <span class="truncate text-muted-foreground">
+                    <span
+                        v-if="ghost"
+                        class="whitespace-normal"
+                        :class="{ 'text-muted-foreground': !selected.length }"
+                    >
+                        {{
+                            selectedOptions.length
+                                ? selectedOptions
+                                      .map((option) => option.label)
+                                      .join(', ')
+                                : placeholder
+                        }}
+                    </span>
+                    <span v-else class="truncate text-muted-foreground">
                         {{
                             selected.length
                                 ? `${selected.length} seleccionado(s)`
                                 : placeholder
                         }}
                     </span>
-                    <ChevronsUpDown class="size-4 opacity-50" />
+                    <ChevronsUpDown v-if="!ghost" class="size-4 opacity-50" />
                 </Button>
             </PopoverTrigger>
             <PopoverContent
@@ -106,10 +132,23 @@ function toggle(value: number): void {
                         </CommandGroup>
                     </CommandList>
                 </Command>
+                <div class="flex justify-end border-t p-1">
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        @click="open = false"
+                    >
+                        Listo
+                    </Button>
+                </div>
             </PopoverContent>
         </Popover>
 
-        <div v-if="selectedOptions.length" class="flex flex-wrap gap-1">
+        <div
+            v-if="selectedOptions.length && !ghost"
+            class="flex flex-wrap gap-1"
+        >
             <Badge
                 v-for="option in selectedOptions"
                 :key="option.value"

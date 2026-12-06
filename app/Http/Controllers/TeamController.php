@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Notifications\NotifyProjectEvent;
+use App\Enums\NotificationEvent;
 use App\Http\Requests\TeamRequest;
 use App\Http\Resources\TeamResource;
 use App\Models\Team;
@@ -27,7 +29,7 @@ class TeamController extends Controller
      *
      * Paso a paso:
      * - Revisa el permiso teams.view.
-     * - Busca por nombre, carga miembros y empresa, pagina.
+     * - Busca por nombre, carga miembros, líder y empresa, pagina.
      * - Envía opciones de miembros y empresas para el formulario.
      *
      * Parámetros:
@@ -48,7 +50,7 @@ class TeamController extends Controller
         Gate::authorize('viewAny', Team::class);
 
         $teams = Team::query()
-            ->with(['users:id,full_name', 'company:id,name'])
+            ->with(['users:id,full_name', 'leaders:id', 'company:id,name'])
             ->search($request->string('search')->toString(), ['name'])
             ->latest('id')
             ->paginate(Config::integer('arena.per_page'))
@@ -65,7 +67,8 @@ class TeamController extends Controller
     {
         DB::transaction(function () use ($request): void {
             $team = Team::create([...$request->safe()->only('name'), 'id_company' => $request->companyId()]);
-            $team->syncPivot($team->users(), $request->validated('users', []));
+            $this->syncMembers($team, $request);
+            $team->setLeader($request->filled('id_leader') ? $request->integer('id_leader') : null);
         });
 
         return $this->backWithSuccess('Team creado.');
@@ -75,10 +78,48 @@ class TeamController extends Controller
     {
         DB::transaction(function () use ($request, $team): void {
             $team->update([...$request->safe()->only('name'), 'id_company' => $request->companyId()]);
-            $team->syncPivot($team->users(), $request->validated('users', []));
+            $this->syncMembers($team, $request);
+            $team->setLeader($request->filled('id_leader') ? $request->integer('id_leader') : null);
         });
 
         return $this->backWithSuccess('Team actualizado.');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Guarda los miembros del team y avisa a los que entraron (bloque A).
+     *
+     * Paso a paso:
+     * - Lee los miembros actuales, sincroniza con los del formulario (soft delete).
+     * - A los nuevos les manda el aviso general "te agregaron al team" (con enlace a
+     *   Proyectos, donde ahora ven los proyectos del team).
+     *
+     * Parámetros:
+     * - $team: team creado o editado.
+     * - $request: datos validados.
+     *
+     * Retorna:
+     * - void.
+     *
+     * Quién llama a este método y para qué:
+     * - store() y update().
+     *
+     * A quién llama este método y para qué:
+     * - Team::syncPivot(), NotifyProjectEvent::toUsers().
+     */
+    private function syncMembers(Team $team, TeamRequest $request): void
+    {
+        $before = $team->users()->pluck('users.id')->map(fn (mixed $id): int => (int) $id)->all();
+        $after = array_map('intval', $request->validated('users', []));
+
+        $team->syncPivot($team->users(), $after);
+
+        app(NotifyProjectEvent::class)->toUsers(
+            NotificationEvent::AddedToTeam,
+            array_values(array_diff($after, $before)),
+            ['team' => $team->name],
+            route('projects.index'),
+        );
     }
 
     public function destroy(Team $team): RedirectResponse

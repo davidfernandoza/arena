@@ -7,7 +7,9 @@ use App\Models\Comment;
 use App\Models\Company;
 use App\Models\Form;
 use App\Models\Group;
+use App\Models\Invitation;
 use App\Models\Project;
+use App\Models\ProjectNotificationRule;
 use App\Models\Response;
 use App\Models\Status;
 use App\Models\Task;
@@ -82,6 +84,8 @@ class AppServiceProvider extends ServiceProvider
             'response' => Response::class,
             'team' => Team::class,
             'project' => Project::class,
+            'invitation' => Invitation::class,
+            'project_notification_rule' => ProjectNotificationRule::class,
         ]);
     }
 

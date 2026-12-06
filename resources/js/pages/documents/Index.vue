@@ -7,7 +7,7 @@ import GroupController from '@/actions/App/Http/Controllers/GroupController';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
 import DataTable from '@/components/common/DataTable.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import SelectField from '@/components/common/SelectField.vue';
 import FileList from '@/components/files/FileList.vue';
 import FileUploader from '@/components/files/FileUploader.vue';
@@ -261,7 +261,7 @@ const originOptions = [
         </div>
     </div>
 
-    <FormSheet v-model:open="uploadOpen" title="Subir documentos">
+    <FormDialog v-model:open="uploadOpen" title="Subir documentos">
         <div class="flex flex-col gap-4">
             <SelectField
                 v-model="uploadFolder"
@@ -277,5 +277,5 @@ const originOptions = [
                 @uploaded="uploadOpen = false"
             />
         </div>
-    </FormSheet>
+    </FormDialog>
 </template>

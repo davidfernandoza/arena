@@ -2,6 +2,8 @@ import {
     Building2,
     History,
     ClipboardList,
+    Bell,
+    FileText,
     FolderKanban,
     LayoutGrid,
     ShieldCheck,
@@ -11,7 +13,9 @@ import {
 import { computed } from 'vue';
 import ActivityController from '@/actions/App/Http/Controllers/ActivityController';
 import CompanyController from '@/actions/App/Http/Controllers/CompanyController';
+import CompanyDocumentController from '@/actions/App/Http/Controllers/CompanyDocumentController';
 import FormController from '@/actions/App/Http/Controllers/FormController';
+import NotificationController from '@/actions/App/Http/Controllers/NotificationController';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import RoleController from '@/actions/App/Http/Controllers/RoleController';
 import TeamController from '@/actions/App/Http/Controllers/TeamController';
@@ -34,8 +38,9 @@ import type { NavItem } from '@/types';
  *
  * Quién lo usa:
  * - AppSidebar (layout con menú lateral) y AppHeader (layout con menú superior).
- *   Cada fase agrega aquí sus módulos. Empresas y Roles exigen companies.view-all
- *   porque son administración de plataforma.
+ *   Cada fase agrega aquí sus módulos. Empresas exige companies.view-all porque es
+ *   administración de plataforma. Roles usa roles.view: desde el bloque K una empresa
+ *   administra sus propios roles.
  */
 export function useMainNavigation() {
     const { can } = usePermissions();
@@ -49,10 +54,23 @@ export function useMainNavigation() {
             permission: 'projects.view',
         },
         {
+            // Bloque W: documentos de proyectos + áreas de documentos de la empresa.
+            title: 'Documentos',
+            href: CompanyDocumentController.index(),
+            icon: FileText,
+            permission: 'files.view',
+        },
+        {
             title: 'Formularios',
             href: FormController.index(),
             icon: ClipboardList,
             permission: 'forms.view',
+        },
+        {
+            // Bloque A: historial de avisos de la persona (sin permiso: cada uno ve los suyos).
+            title: 'Notificaciones',
+            href: NotificationController.index(),
+            icon: Bell,
         },
         {
             title: 'Teams',
@@ -76,7 +94,7 @@ export function useMainNavigation() {
             title: 'Roles',
             href: RoleController.index(),
             icon: ShieldCheck,
-            permission: 'companies.view-all',
+            permission: 'roles.view',
         },
         {
             title: 'Empresas',

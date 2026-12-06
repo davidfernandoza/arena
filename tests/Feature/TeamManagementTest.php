@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,6 +40,52 @@ class TeamManagementTest extends TestCase
         $team = Team::sole();
         $this->assertSame($admin->id_company, $team->id_company);
         $this->assertSame([$member->id], $team->users()->pluck('users.id')->all());
+    }
+
+    public function test_team_never_ends_with_two_leaders(): void
+    {
+        $admin = $this->companyAdmin();
+        [$ana, $luis] = User::factory()->count(2)->create(['id_company' => $admin->id_company])->all();
+
+        $this->actingAs($admin)->post(route('teams.store'), ['name' => 'Backend', 'users' => [$ana->id, $luis->id], 'id_leader' => $ana->id])
+            ->assertSessionHasNoErrors();
+        $team = Team::sole();
+        $this->assertSame([$ana->id], $team->leaders()->pluck('users.id')->all());
+
+        $this->actingAs($admin)->put(route('teams.update', $team), ['name' => 'Backend', 'users' => [$ana->id, $luis->id], 'id_leader' => $luis->id])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([$luis->id], $team->leaders()->pluck('users.id')->all());
+
+        // Ana sale y vuelve al team: no regresa siendo líder.
+        $this->actingAs($admin)->put(route('teams.update', $team), ['name' => 'Backend', 'users' => [$luis->id], 'id_leader' => $luis->id]);
+        $this->actingAs($admin)->put(route('teams.update', $team), ['name' => 'Backend', 'users' => [$ana->id, $luis->id], 'id_leader' => $luis->id]);
+        $this->assertSame([$luis->id], $team->leaders()->pluck('users.id')->all());
+
+        $this->actingAs($admin)->put(route('teams.update', $team), ['name' => 'Backend', 'users' => [$ana->id, $luis->id], 'id_leader' => null]);
+        $this->assertSame([], $team->leaders()->pluck('users.id')->all());
+    }
+
+    public function test_leader_must_be_a_member(): void
+    {
+        $admin = $this->companyAdmin();
+        [$ana, $luis] = User::factory()->count(2)->create(['id_company' => $admin->id_company])->all();
+
+        $this->actingAs($admin)->post(route('teams.store'), ['name' => 'Backend', 'users' => [$ana->id], 'id_leader' => $luis->id])
+            ->assertSessionHasErrors('id_leader');
+    }
+
+    public function test_project_settings_show_leaders_of_its_teams(): void
+    {
+        $admin = $this->companyAdmin();
+        $ana = User::factory()->create(['id_company' => $admin->id_company]);
+        $team = Team::factory()->create(['id_company' => $admin->id_company, 'name' => 'Backend']);
+        $team->syncPivot($team->users(), [$ana->id]);
+        $team->setLeader($ana->id);
+        $project = Project::factory()->create(['id_company' => $admin->id_company]);
+        $project->syncPivot($project->teams(), [$team->id]);
+
+        $this->actingAs($admin)->get(route('projects.show', $project))
+            ->assertInertia(fn (Assert $page) => $page->where('project.teams.0.leader', $ana->full_name));
     }
 
     public function test_member_from_another_company_is_rejected(): void

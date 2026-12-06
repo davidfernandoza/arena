@@ -1,20 +1,35 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+/**
+ * Tareas de un proyecto (bloque 0): panel de áreas/grupos a la izquierda, lista por
+ * estados en acordeón (columnas configurables) o tablero, crear en ventana y detalle
+ * en modal grande (?task=ID, enlace compartible).
+ */
+import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
 import { useDebounceFn } from '@vueuse/core';
-import { Archive, Columns3, List, Plus, Search, Settings } from '@lucide/vue';
+import {
+    Archive,
+    ArrowRightLeft,
+    Columns3,
+    List,
+    Plus,
+    Search,
+    Settings,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AreaController from '@/actions/App/Http/Controllers/AreaController';
+import PreferenceController from '@/actions/App/Http/Controllers/PreferenceController';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
-import ProjectTabs from '@/components/projects/ProjectTabs.vue';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import DataTable from '@/components/common/DataTable.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
+import ProjectTabs from '@/components/projects/ProjectTabs.vue';
 import PriorityBadge from '@/components/tasks/PriorityBadge.vue';
+import TaskAreasPanel from '@/components/tasks/TaskAreasPanel.vue';
 import TaskBoard from '@/components/tasks/TaskBoard.vue';
-import TaskComments from '@/components/tasks/TaskComments.vue';
-import ActivityItem from '@/components/activity/ActivityItem.vue';
-import FileList from '@/components/files/FileList.vue';
-import FileUploader from '@/components/files/FileUploader.vue';
-import TaskForm from '@/components/tasks/TaskForm.vue';
+import TaskColumnsMenu from '@/components/tasks/TaskColumnsMenu.vue';
+import TaskCreateForm from '@/components/tasks/TaskCreateForm.vue';
+import TaskDetail from '@/components/tasks/TaskDetail.vue';
 import TaskList from '@/components/tasks/TaskList.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -29,7 +44,9 @@ import type {
     ProjectRow,
     SelectOption,
     StatusRow,
+    TaskColumn,
     TaskFilters,
+    TaskPreferences,
     TaskPriority,
     TaskRow,
 } from '@/types';
@@ -47,6 +64,9 @@ const props = defineProps<{
     statuses: StatusRow[];
     areas: AreaRow[];
     priorities: { value: TaskPriority; label: string }[];
+    memberOptions: SelectOption[];
+    preferences: TaskPreferences;
+    allColumns: TaskColumn[];
     userOptions: SelectOption[];
     teamOptions: SelectOption[];
     taskOptions: SelectOption[];
@@ -64,34 +84,6 @@ setLayoutProps({
 
 const { can } = usePermissions();
 const { visit } = useUrlQuery();
-// El panel muestra la tarea de la URL (?task=ID, enlace compartible) o una tarea nueva.
-const creating = ref(false);
-const editing = computed(() => (creating.value ? null : props.openTask));
-const sheetOpen = computed({
-    get: () => creating.value || props.openTask !== null,
-    set: (value: boolean) => {
-        if (!value) {
-            close();
-        }
-    },
-});
-
-function create(): void {
-    creating.value = true;
-}
-
-function edit(task: TaskRow): void {
-    creating.value = false;
-    visit({ task: task.id });
-}
-
-function close(): void {
-    creating.value = false;
-
-    if (props.openTask) {
-        visit({ task: null });
-    }
-}
 
 const view = computed(() => props.filters.view ?? 'list');
 const selectedGroup = computed(() =>
@@ -103,9 +95,75 @@ const onSearch = useDebounceFn(() => visit({ search: search.value }), 300);
 const priorityLabel = (priority: TaskPriority): string =>
     props.priorities.find((option) => option.value === priority)?.label ??
     priority;
-
 const statusName = (id: number): string =>
     props.statuses.find((status) => status.id === id)?.name ?? '';
+
+// --- Crear tarea (ventana) con grupo/estado ya elegidos ---
+const creating = ref(false);
+const createGroup = ref<number | null>(null);
+const createStatus = ref<number | null>(null);
+
+function create(
+    groupId: number | null = null,
+    statusId: number | null = null,
+): void {
+    createGroup.value =
+        groupId ?? selectedGroup.value ?? props.areas[0]?.groups[0]?.id ?? null;
+    createStatus.value = statusId;
+    creating.value = true;
+}
+
+// --- Detalle (modal grande, ?task=ID) ---
+const open = (task: TaskRow): void => visit({ task: task.id });
+const closeDetail = (): void => visit({ task: null });
+
+// --- Preferencias: columnas y estados plegados (se guardan en la base de datos) ---
+const columns = ref<TaskColumn[]>(props.preferences.columns);
+const collapsed = ref<number[]>(
+    props.preferences.collapsed_statuses ??
+        props.statuses
+            .filter((status) => status.is_closed)
+            .map((status) => status.id),
+);
+
+function savePreference(key: string, value: unknown[]): void {
+    router.patch(PreferenceController.update.url(), { key, value } as never, {
+        preserveScroll: true,
+        preserveState: true,
+        only: ['preferences'],
+    });
+}
+
+function changeColumns(value: TaskColumn[]): void {
+    columns.value = value;
+    savePreference('tasks.columns', value);
+}
+
+function toggleStatus(id: number): void {
+    collapsed.value = collapsed.value.includes(id)
+        ? collapsed.value.filter((item) => item !== id)
+        : [...collapsed.value, id];
+    savePreference('tasks.collapsed_statuses', collapsed.value);
+}
+
+// --- Sprint cerrado elegido con tareas sin cerrar: "Pasar al siguiente sprint" ---
+const closedSprint = computed(() => {
+    for (const area of props.areas) {
+        const index = area.groups.findIndex(
+            (group) => group.id === selectedGroup.value,
+        );
+
+        if (
+            area.type === 'sprint' &&
+            index > 0 &&
+            (area.groups[index]!.open_tasks_count ?? 0) > 0
+        ) {
+            return { area, group: area.groups[index]! };
+        }
+    }
+
+    return null;
+});
 
 const oldColumns = [
     { key: 'name', label: 'Nombre' },
@@ -125,7 +183,7 @@ const selectClass =
         <ProjectTabs :project-id="project.id" current="tasks" />
     </div>
     <div class="flex flex-col gap-4 p-4 lg:flex-row">
-        <aside class="flex shrink-0 flex-col gap-3 lg:w-56">
+        <aside class="flex shrink-0 flex-col gap-3 lg:w-60">
             <div class="flex items-center justify-between">
                 <h2 class="truncate font-semibold">{{ project.name }}</h2>
                 <Link
@@ -137,38 +195,13 @@ const selectClass =
                     <Settings class="size-4" />
                 </Link>
             </div>
-            <nav class="flex flex-col gap-3 text-sm">
-                <button
-                    type="button"
-                    class="rounded-md px-2 py-1 text-left hover:bg-muted"
-                    :class="{ 'bg-muted font-medium': selectedGroup === null }"
-                    @click="visit({ group: null })"
-                >
-                    Todas mis tareas
-                </button>
-                <div
-                    v-for="area in areas"
-                    :key="area.id"
-                    class="flex flex-col gap-1"
-                >
-                    <span
-                        class="px-2 text-xs font-semibold text-muted-foreground uppercase"
-                        >{{ area.name }}</span
-                    >
-                    <button
-                        v-for="group in area.groups"
-                        :key="group.id"
-                        type="button"
-                        class="truncate rounded-md px-2 py-1 text-left hover:bg-muted"
-                        :class="{
-                            'bg-muted font-medium': selectedGroup === group.id,
-                        }"
-                        @click="visit({ group: group.id })"
-                    >
-                        {{ group.name }}
-                    </button>
-                </div>
-            </nav>
+            <TaskAreasPanel
+                :project-id="project.id"
+                :areas="areas"
+                :selected-group="selectedGroup"
+                @select="(group) => visit({ group })"
+                @create-task="(group) => create(group)"
+            />
         </aside>
 
         <main class="flex min-w-0 flex-1 flex-col gap-4">
@@ -258,28 +291,57 @@ const selectClass =
                     </option>
                 </select>
 
-                <div class="ml-auto flex gap-2">
+                <div class="ml-auto flex flex-wrap gap-2">
+                    <TaskColumnsMenu
+                        v-if="view === 'list'"
+                        :columns="columns"
+                        :all-columns="allColumns"
+                        @change="changeColumns"
+                    />
                     <div class="flex rounded-md border p-0.5">
                         <Button
                             size="sm"
                             :variant="view === 'list' ? 'secondary' : 'ghost'"
                             @click="visit({ view: 'list' })"
+                            ><List /> Lista</Button
                         >
-                            <List /> Lista
-                        </Button>
                         <Button
                             size="sm"
                             :variant="view === 'board' ? 'secondary' : 'ghost'"
                             @click="visit({ view: 'board' })"
+                            ><Columns3 /> Tablero</Button
                         >
-                            <Columns3 /> Tablero
-                        </Button>
                     </div>
-                    <Button v-if="can('tasks.create')" @click="create"
+                    <Button v-if="can('tasks.create')" @click="create()"
                         ><Plus /> Nueva tarea</Button
                     >
                 </div>
             </div>
+
+            <Alert v-if="closedSprint && can('groups.update')">
+                <ArrowRightLeft />
+                <AlertDescription class="flex flex-wrap items-center gap-2">
+                    {{ closedSprint.group.name }} ya terminó y tiene
+                    {{ closedSprint.group.open_tasks_count }} tareas sin cerrar.
+                    <ConfirmDelete
+                        :action="
+                            AreaController.moveOpenTasks([
+                                project.id,
+                                closedSprint.area.id,
+                                closedSprint.group.id,
+                            ])
+                        "
+                        title="¿Pasar las tareas al sprint actual?"
+                        description="Las tareas sin cerrar de este sprint pasan al sprint actual. Las cerradas se quedan aquí."
+                        confirm-text="Pasar al siguiente sprint"
+                        :destructive="false"
+                    >
+                        <Button size="sm" variant="outline"
+                            >Pasar al siguiente sprint</Button
+                        >
+                    </ConfirmDelete>
+                </AlertDescription>
+            </Alert>
 
             <Alert v-if="oldCount > 0 && view !== 'old'">
                 <Archive />
@@ -290,9 +352,8 @@ const selectClass =
                         variant="link"
                         class="h-auto p-0"
                         @click="visit({ view: 'old' })"
+                        >Ver tareas antiguas</Button
                     >
-                        Ver tareas antiguas
-                    </Button>
                 </AlertDescription>
             </Alert>
 
@@ -305,9 +366,8 @@ const selectClass =
                         variant="outline"
                         size="sm"
                         @click="visit({ view: 'list', page: null })"
+                        >Volver a las recientes</Button
                     >
-                        Volver a las recientes
-                    </Button>
                 </div>
                 <DataTable
                     v-if="oldTasks"
@@ -320,7 +380,7 @@ const selectClass =
                         <button
                             type="button"
                             class="text-left font-medium hover:underline"
-                            @click="edit(row)"
+                            @click="open(row)"
                         >
                             {{ row.name }}
                         </button>
@@ -344,83 +404,56 @@ const selectClass =
                 :statuses="statuses"
                 :can-update="can('tasks.update')"
                 :priority-label="priorityLabel"
-                @open="edit"
+                @open="open"
             />
             <TaskList
                 v-else
                 :tasks="tasks"
                 :statuses="statuses"
+                :columns="columns"
+                :collapsed="collapsed"
+                :areas="areas"
+                :team-options="teamOptions"
+                :task-options="taskOptions"
+                :can-create="can('tasks.create')"
                 :priority-label="priorityLabel"
-                @open="edit"
+                @open="open"
+                @create="(status) => create(null, status)"
+                @toggle="toggleStatus"
             />
         </main>
     </div>
 
-    <FormSheet
-        v-model:open="sheetOpen"
-        :title="editing ? 'Editar tarea' : 'Nueva tarea'"
-    >
-        <TaskForm
-            :key="editing?.id ?? 'new'"
+    <FormDialog v-model:open="creating" title="Nueva tarea" size="xl">
+        <TaskCreateForm
+            v-if="creating"
             :project-id="project.id"
-            :task="editing"
-            :default-group-id="selectedGroup ?? areas[0]?.groups[0]?.id ?? null"
+            :default-group-id="createGroup"
+            :default-status-id="createStatus"
             :statuses="statuses"
             :areas="areas"
             :priorities="priorities"
-            :user-options="userOptions"
+            :member-options="memberOptions"
             :team-options="teamOptions"
             :task-options="taskOptions"
-            @saved="close"
-            @deleted="close"
+            @saved="creating = false"
         />
-        <section
-            v-if="editing?.responses?.length"
-            class="mt-6 flex flex-col gap-3 border-t pt-4"
-        >
-            <h3 class="font-semibold">Respuestas del formulario</h3>
-            <dl class="flex flex-col gap-3 text-sm">
-                <div
-                    v-for="response in editing.responses"
-                    :key="response.id"
-                    class="flex flex-col gap-1"
-                >
-                    <dt class="text-muted-foreground">{{ response.field }}</dt>
-                    <dd class="whitespace-pre-wrap">{{ response.value }}</dd>
-                    <FileList :files="response.files" />
-                </div>
-            </dl>
-        </section>
-        <section v-if="editing" class="mt-6 flex flex-col gap-3 border-t pt-4">
-            <h3 class="font-semibold">Archivos</h3>
-            <FileList :files="editing.files ?? []" />
-            <FileUploader
-                v-if="can('files.create')"
-                :key="`files-${editing.id}`"
-                :project-id="project.id"
-                owner-type="task"
-                :owner-id="editing.id"
-            />
-        </section>
-        <TaskComments
-            v-if="editing"
-            :key="`comments-${editing.id}`"
-            class="mt-6"
-            :project-id="project.id"
-            :task-id="editing.id"
-            :comments="comments"
-            :mention-options="mentionOptions"
-        />
-        <section
-            v-if="editing && activity.length"
-            class="mt-6 flex flex-col gap-3 border-t pt-4"
-        >
-            <h3 class="font-semibold">Actividad</h3>
-            <ActivityItem
-                v-for="item in activity"
-                :key="item.id"
-                :activity="item"
-            />
-        </section>
-    </FormSheet>
+    </FormDialog>
+
+    <TaskDetail
+        v-if="openTask"
+        :key="openTask.id"
+        :project-id="project.id"
+        :task="openTask"
+        :statuses="statuses"
+        :areas="areas"
+        :priorities="priorities"
+        :member-options="memberOptions"
+        :team-options="teamOptions"
+        :task-options="taskOptions"
+        :comments="comments"
+        :mention-options="mentionOptions"
+        :activity="activity"
+        @close="closeDetail"
+    />
 </template>

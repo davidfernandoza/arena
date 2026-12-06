@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Sprints\CloseSprint;
+use App\Actions\Sprints\MoveOpenTasksToNextSprint;
 use App\Actions\Sprints\StartSprint;
 use App\Enums\AreaType;
 use App\Http\Requests\AreaRequest;
@@ -73,8 +74,8 @@ class AreaController extends Controller
 
     /**
      * Qué hace (simple):
-     * - Botón "Cerrar sprint ahora": cierra el sprint indicado aunque no haya vencido y
-     *   abre el siguiente con las tareas abiertas.
+     * - Botón "Nuevo sprint" / "Cerrar sprint ahora": cierra el sprint indicado aunque no
+     *   haya vencido y abre el siguiente. Las tareas no se mueven (ver moveOpenTasks()).
      *
      * Paso a paso:
      * - Revisa groups.update en el proyecto.
@@ -105,5 +106,43 @@ class AreaController extends Controller
         $next = $closeSprint->handle($area, $group->id);
 
         return $this->backWithSuccess($next === null ? 'Ese sprint ya estaba cerrado.' : "Sprint cerrado. Empieza {$next->name}.");
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Botón "Pasar al siguiente sprint": mueve las tareas sin cerrar de un sprint ya
+     *   cerrado al sprint actual.
+     *
+     * Paso a paso:
+     * - Revisa groups.update en el proyecto.
+     * - Exige que el área sea de sprints y que el grupo sea un sprint (si no, 422).
+     * - Llama a MoveOpenTasksToNextSprint y avisa cuántas tareas pasaron.
+     *
+     * Parámetros:
+     * - $project, $area, $group: de la ruta (scoped: el sprint es de esa área).
+     * - $moveOpenTasks: acción que mueve las tareas.
+     *
+     * Retorna:
+     * - RedirectResponse con aviso.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta POST /projects/{project}/areas/{area}/sprints/{group}/move-open-tasks.
+     *
+     * A quién llama este método y para qué:
+     * - MoveOpenTasksToNextSprint::handle().
+     */
+    public function moveOpenTasks(Project $project, Area $area, Group $group, MoveOpenTasksToNextSprint $moveOpenTasks): RedirectResponse
+    {
+        Gate::authorize('update', [Group::class, $project]);
+
+        if ($area->type !== AreaType::Sprint || $group->sprint_number === null) {
+            throw ValidationException::withMessages(['area' => 'Este grupo no es un sprint.']);
+        }
+
+        $moved = $moveOpenTasks->handle($group);
+
+        return $this->backWithSuccess($moved === 0
+            ? 'No había tareas para pasar.'
+            : ($moved === 1 ? '1 tarea pasó al sprint actual.' : "{$moved} tareas pasaron al sprint actual."));
     }
 }

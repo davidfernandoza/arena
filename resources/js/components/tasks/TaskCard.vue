@@ -4,7 +4,9 @@
  * fecha de entrega y responsables.
  */
 import { CalendarDays } from '@lucide/vue';
+import UserAvatar from '@/components/common/UserAvatar.vue';
 import PriorityBadge from '@/components/tasks/PriorityBadge.vue';
+import { formatDate } from '@/lib/dates';
 import type { TaskPriority, TaskRow } from '@/types';
 
 defineProps<{
@@ -24,10 +26,15 @@ defineProps<{
                 :label="priorityLabel(task.priority)"
             />
             <span v-if="task.end_date" class="inline-flex items-center gap-1">
-                <CalendarDays class="size-3.5" /> {{ task.end_date }}
+                <CalendarDays class="size-3.5" />
+                {{ formatDate(task.end_date) }}
             </span>
-            <span v-if="task.responsibles.length" class="truncate">
-                {{ task.responsibles.map((user) => user.full_name).join(', ') }}
+            <span
+                v-if="task.responsible"
+                class="inline-flex min-w-0 items-center gap-1"
+            >
+                <UserAvatar :user="task.responsible" size="size-5" />
+                <span class="truncate">{{ task.responsible.full_name }}</span>
             </span>
         </div>
     </div>

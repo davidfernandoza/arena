@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Actions\Notifications\NotifyProjectEvent;
+use App\Enums\NotificationEvent;
 use App\Enums\TaskPriority;
 use App\Models\Concerns\HasFiles;
 use App\Models\Concerns\RecordsActivity;
@@ -80,6 +82,52 @@ class Task extends Model implements FileOwner
             'hours' => 'integer',
             'position' => 'integer',
         ];
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Cuando una tarea cambia de estado, avisa (bloque A): "tarea cerrada" si pasó a un
+     *   estado cerrado, o "cambio de estado" en los demás casos.
+     *
+     * Paso a paso:
+     * - Evento "updated": solo si cambió id_status.
+     * - Compara el estado viejo y el nuevo (is_closed).
+     * - Llama a NotifyProjectEvent (sirve igual desde el detalle, la edición en línea y
+     *   el tablero kanban, porque todos guardan la tarea).
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - void.
+     *
+     * Quién llama a este método y para qué:
+     * - Eloquent, al arrancar el modelo.
+     *
+     * A quién llama este método y para qué:
+     * - NotifyProjectEvent::forTask().
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $task): void {
+            if (! $task->wasChanged('id_status')) {
+                return;
+            }
+
+            $new = Status::withoutGlobalScopes()->find($task->id_status);
+            $oldClosed = (bool) Status::withoutGlobalScopes()->whereKey($task->getOriginal('id_status'))->value('is_closed');
+
+            if ($new === null) {
+                return;
+            }
+
+            $closing = $new->is_closed && ! $oldClosed;
+            app(NotifyProjectEvent::class)->forTask(
+                $closing ? NotificationEvent::TaskClosed : NotificationEvent::StatusChanged,
+                $task,
+                ['status' => $new->name],
+            );
+        });
     }
 
     /**

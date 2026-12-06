@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Invitation;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Invitación pendiente para las listas (Usuarios y asistente). Nunca incluye el token.
+ *
+ * @mixin Invitation
+ */
+class InvitationResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'full_name' => $this->full_name,
+            'email' => $this->email,
+            'role' => $this->whenLoaded('role', fn () => $this->role->name),
+            'teams' => $this->whenLoaded('teams', fn () => $this->teams->pluck('name')),
+            'company' => $this->whenLoaded('company', fn () => $this->company->name),
+            'is_expired' => $this->expires_at->isPast(),
+            'expires_at' => $this->expires_at->toIso8601String(),
+            'expires_at_diff' => $this->expires_at->diffForHumans(),
+        ];
+    }
+}

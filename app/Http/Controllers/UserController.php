@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UserRequest;
+use App\Http\Resources\InvitationResource;
 use App\Http\Resources\UserResource;
+use App\Models\Invitation;
 use App\Models\User;
 use App\Support\SelectOptions;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -61,9 +63,18 @@ class UserController extends Controller
         return Inertia::render('users/Index', [
             'users' => UserResource::collection($users),
             'roleOptions' => fn () => SelectOptions::roles($actor),
+            'inviteRoleOptions' => fn () => SelectOptions::roles($actor, companyOnly: true),
             'teamOptions' => fn () => SelectOptions::teams(),
             'companyOptions' => fn () => SelectOptions::companies($actor),
             'filters' => ['trashed' => $request->boolean('trashed')],
+            // Invitaciones pendientes (la empresa la filtra CompanyScope; plataforma ve todas).
+            'invitations' => fn () => $actor->can('users.create')
+                ? InvitationResource::collection(
+                    Invitation::query()->pending()
+                        ->with(['role:id,name', 'teams:id,name', 'company:id,name'])
+                        ->latest('id')->limit(Config::integer('arena.per_page'))->get(),
+                )
+                : [],
         ]);
     }
 

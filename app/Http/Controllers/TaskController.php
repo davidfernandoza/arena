@@ -48,8 +48,10 @@ class TaskController extends Controller
      * - Si viene ?task=ID (tarea abierta en el panel), la carga si es visible, envía sus
      *   comentarios, su actividad (auditoría), personas mencionables, y registra el "visto"
      *   de sus comentarios.
-     * - Envía estados, áreas/grupos, opciones de personas/teams/prioridades y tareas para
-     *   dependencias.
+     * - Envía estados, áreas/grupos (con tareas sin cerrar por grupo, para la bombita de
+     *   sprints), opciones de personas/teams/prioridades y tareas para dependencias.
+     * - memberOptions: solo personas de los teams del proyecto (responsable/vinculados).
+     * - preferences: columnas visibles y estados plegados de la persona (bloque 0.3).
      *
      * Parámetros:
      * - $request: filtros (group, status, closed, priority, responsible, search, view).
@@ -74,7 +76,7 @@ class TaskController extends Controller
         $filtered = fn () => $visible()
             ->filter($request->filters())
             ->search($request->string('search')->toString(), ['name']);
-        $relations = ['users:id,full_name', 'teams:id', 'groups:id', 'dependencies:id'];
+        $relations = ['users:id,full_name,id_avatar_file', 'teams:id', 'groups:id', 'dependencies:id'];
 
         // Las N más nuevas van a la lista/tablero; de la N+1 hacia atrás son "antiguas".
         $oldestRecentId = $filtered()->latest('id')->skip($limit)->value('id');
@@ -100,7 +102,9 @@ class TaskController extends Controller
             $recordCommentViews->handle($openTask, $actor);
         }
 
-        $project->load(['areas.groups']);
+        $project->load(['areas.groups' => fn ($groups) => $groups->withCount([
+            'tasks as open_tasks_count' => fn ($tasks) => $tasks->whereHas('status', fn ($status) => $status->where('is_closed', false)),
+        ])]);
 
         return Inertia::render('tasks/Index', [
             'project' => new ProjectResource($project),
@@ -108,8 +112,8 @@ class TaskController extends Controller
             'oldTasks' => $oldTasks,
             'openTask' => $openTask ? new TaskResource($openTask) : null,
             'comments' => fn () => $openTask === null ? [] : CommentResource::collection(
-                $openTask->comments()->with(['author:id,full_name', 'mentions:id,full_name', 'viewers:id,full_name',
-                    'files', 'replies.author:id,full_name', 'replies.mentions:id,full_name', 'replies.viewers:id,full_name', 'replies.files'])->get(),
+                $openTask->comments()->with(['author:id,full_name,id_avatar_file', 'mentions:id,full_name', 'viewers:id,full_name',
+                    'files', 'replies.author:id,full_name,id_avatar_file', 'replies.mentions:id,full_name', 'replies.viewers:id,full_name', 'replies.files'])->get(),
             ),
             'activity' => fn () => $openTask === null ? [] : ActivityResource::collection(
                 $openTask->activitiesAsSubject()->with('causer')->latest('id')->limit(Config::integer('arena.activity.task_limit'))->get(),
@@ -121,6 +125,13 @@ class TaskController extends Controller
             'statuses' => StatusResource::collection($project->statuses),
             'areas' => AreaResource::collection($project->areas),
             'priorities' => TaskPriority::options(),
+            'memberOptions' => fn () => $project->members()->orderBy('full_name')->get(['users.id', 'full_name', 'id_avatar_file'])
+                ->map(fn (User $user): array => ['value' => $user->id, 'label' => $user->full_name, 'avatar' => $user->avatarUrl()])->all(),
+            'preferences' => [
+                'columns' => $actor->preferences['tasks.columns'] ?? Config::array('arena.task_columns'),
+                'collapsed_statuses' => $actor->preferences['tasks.collapsed_statuses'] ?? null,
+            ],
+            'allColumns' => Config::array('arena.task_columns'),
             'userOptions' => fn () => array_values(array_filter(SelectOptions::users($actor), fn (array $option): bool => $option['company_id'] === $project->id_company)),
             'teamOptions' => fn () => array_values(array_filter(SelectOptions::teams(), fn (array $option): bool => $option['company_id'] === $project->id_company)),
             'taskOptions' => fn () => $visible()->orderBy('name')->limit($limit)->get(['id', 'name'])
@@ -153,6 +164,11 @@ class TaskController extends Controller
             $task->save();
             $saveTaskRelations->handle($task, $request->relations());
         });
+
+        // Edición en el lugar (detalle de la tarea): guarda sin aviso por cada campo.
+        if ($request->boolean('inline')) {
+            return back();
+        }
 
         return $this->backWithSuccess('Tarea actualizada.');
     }

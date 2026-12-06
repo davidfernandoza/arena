@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Files\StoreFiles;
+use App\Actions\Notifications\NotifyProjectEvent;
+use App\Enums\NotificationEvent;
 use App\Http\Requests\CommentRequest;
 use App\Models\Comment;
 use App\Models\Project;
@@ -42,7 +44,7 @@ class CommentController extends Controller
      * - Comment::syncPivot(): menciones sin duplicar.
      * - StoreFiles::handle(): adjuntos del comentario.
      */
-    public function store(CommentRequest $request, Project $project, Task $task, #[CurrentUser] User $actor, StoreFiles $storeFiles): RedirectResponse
+    public function store(CommentRequest $request, Project $project, Task $task, #[CurrentUser] User $actor, StoreFiles $storeFiles, NotifyProjectEvent $notify): RedirectResponse
     {
         $comment = DB::transaction(function () use ($request, $task, $actor): Comment {
             $comment = Comment::create([
@@ -58,6 +60,11 @@ class CommentController extends Controller
         });
 
         $storeFiles->handle($comment, $request->file('files', []));
+
+        // Bloque A: a los mencionados "te mencionaron"; al resto "comentario nuevo".
+        $mentioned = array_map('intval', $request->validated('mentions', []));
+        $notify->forTask(NotificationEvent::Mentioned, $task, [], $mentioned);
+        $notify->forTask(NotificationEvent::CommentCreated, $task, [], [], $mentioned);
 
         return $this->backWithSuccess('Comentario publicado.');
     }

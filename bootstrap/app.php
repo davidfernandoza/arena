@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\AddRequestContext;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnsureCompanyIsActive;
+use App\Http\Middleware\EnsureOnboardingIsComplete;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -26,8 +28,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        $middleware->alias(['onboarding' => EnsureOnboardingIsComplete::class]);
+
         $middleware->web(append: [
             AddRequestContext::class,
+            EnsureCompanyIsActive::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

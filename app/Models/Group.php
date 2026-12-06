@@ -39,10 +39,41 @@ class Group extends Model implements FileOwner
 
     /**
      * Proyecto del registro (para model_has_file.id_project). Ver FileOwner.
+     * Bloque W: null si la carpeta es de un área de documentos de la empresa (antes
+     * devolvía 0 con un (int) sobre null).
      */
-    public function projectId(): int
+    public function projectId(): ?int
     {
-        return (int) Area::withTrashed()->whereKey($this->id_area)->value('id_project');
+        $projectId = Area::withTrashed()->whereKey($this->id_area)->value('id_project');
+
+        return $projectId !== null ? (int) $projectId : null;
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve la empresa de la carpeta/grupo, tenga o no proyecto.
+     *
+     * Paso a paso:
+     * - Lee areas.id_company del área (incluye áreas borradas, para el historial).
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - int|null.
+     *
+     * Quién llama a este método y para qué:
+     * - RecordsActivity::activityCompanyId(): empresa de la actividad cuando no hay
+     *   proyecto (carpetas de documentos de la empresa).
+     *
+     * A quién llama este método y para qué:
+     * - Consulta a Area::withTrashed().
+     */
+    public function companyId(): ?int
+    {
+        $companyId = Area::withTrashed()->whereKey($this->id_area)->value('id_company');
+
+        return $companyId !== null ? (int) $companyId : null;
     }
 
     /**
@@ -54,13 +85,14 @@ class Group extends Model implements FileOwner
     }
 
     /**
-     * Un grupo (carpeta) se ve si se ve su proyecto. Ver FileOwner.
+     * Un grupo (carpeta) se ve si se ve su área: la de un proyecto si se ve el proyecto;
+     * la de la empresa según su acceso (bloque W). Ver FileOwner.
      */
     public function isVisibleTo(User $user): bool
     {
-        $project = Project::query()->find($this->projectId());
+        $area = Area::query()->find($this->id_area);
 
-        return $project !== null && $project->isVisibleTo($user);
+        return $area !== null && $area->isVisibleTo($user);
     }
 
     /**

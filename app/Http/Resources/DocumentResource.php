@@ -27,6 +27,10 @@ class DocumentResource extends JsonResource
             'id' => $this->id,
             'file' => new FileResource($this->file),
             'origin' => $this->model_name,
+            // Proyecto del documento; null = área de documentos de la empresa (bloque W).
+            'project_id' => $this->id_project,
+            // Carpeta (para filtrar/mostrar), solo si el documento está en una carpeta.
+            'folder_id' => $this->model_name === 'group' ? $this->id_model : null,
             'origin_label' => $owner instanceof FileOwner ? $owner->fileOwnerLabel() : '',
             'task_id' => match (true) {
                 $owner instanceof Task => $owner->id,

@@ -16,3 +16,9 @@ Schedule::command('arena:rollover-sprints')
     ->withoutOverlapping()
     ->onOneServer()
     ->onFailure(fn () => Log::error('Falló arena:rollover-sprints: revisar errores reportados por área.'));
+
+// Avisos (bloque A): entrega próxima y vencida, una vez al día.
+Schedule::command('arena:notify-due-tasks')
+    ->dailyAt('08:00')
+    ->withoutOverlapping()
+    ->onOneServer();

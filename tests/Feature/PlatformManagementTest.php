@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\RoleType;
 use App\Models\Company;
 use App\Models\Role;
 use App\Models\User;
@@ -12,7 +13,8 @@ use Tests\Concerns\CreatesUsersWithRoles;
 use Tests\TestCase;
 
 /**
- * Empresas y roles: solo usuarios de plataforma (companies.view-all).
+ * Empresas: solo usuarios de plataforma (companies.view-all). Roles globales: solo
+ * plataforma los cambia (los roles propios de empresa están en CompanyRoleTest, bloque K).
  */
 class PlatformManagementTest extends TestCase
 {
@@ -29,12 +31,14 @@ class PlatformManagementTest extends TestCase
         }
     }
 
-    public function test_company_admin_cannot_manage_roles_or_companies(): void
+    public function test_company_admin_cannot_change_global_roles_or_manage_companies(): void
     {
         $admin = $this->companyAdmin();
 
-        $this->actingAs($admin)->get(route('roles.index'))->assertForbidden();
-        $this->actingAs($admin)->post(route('roles.store'), ['name' => 'nuevo'])->assertForbidden();
+        $role = Role::findByName(Config::string('arena.company_admin_role'), 'web');
+        $this->actingAs($admin)->put(route('roles.update', $role), ['name' => $role->name, 'type' => 'company'])->assertForbidden();
+        $cliente = Role::findByName('cliente', 'web');
+        $this->actingAs($admin)->delete(route('roles.destroy', $cliente))->assertForbidden();
         $this->actingAs($admin)->get(route('companies.index'))->assertForbidden();
     }
 
@@ -42,19 +46,42 @@ class PlatformManagementTest extends TestCase
     {
         $platform = $this->platformAdmin();
 
-        $this->actingAs($platform)->post(route('roles.store'), ['name' => 'lector', 'permissions' => ['tasks.view']])
+        $this->actingAs($platform)->post(route('roles.store'), ['name' => 'lector', 'type' => 'company', 'permissions' => ['tasks.view']])
             ->assertSessionHasNoErrors();
 
-        $this->assertSame(['tasks.view'], Role::findByName('lector', 'web')->permissions->pluck('name')->all());
+        $role = Role::findByName('lector', 'web');
+        $this->assertSame(['tasks.view'], $role->permissions->pluck('name')->all());
+        $this->assertSame(RoleType::Company, $role->type);
     }
 
-    public function test_system_roles_cannot_be_deleted(): void
+    public function test_company_role_cannot_receive_platform_permission(): void
     {
         $platform = $this->platformAdmin();
-        foreach (['arena.super_admin_role', 'arena.company_admin_role'] as $key) {
-            $role = Role::findByName(Config::string($key), 'web');
+
+        $this->actingAs($platform)
+            ->post(route('roles.store'), ['name' => 'espía', 'type' => 'company', 'permissions' => [Role::PLATFORM_PERMISSION]])
+            ->assertSessionHasErrors('permissions.0');
+        $this->assertNull(Role::query()->where('name', 'espía')->first());
+
+        $this->actingAs($platform)
+            ->post(route('roles.store'), ['name' => 'soporte', 'type' => 'platform', 'permissions' => [Role::PLATFORM_PERMISSION]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(RoleType::Platform, Role::findByName('soporte', 'web')->type);
+    }
+
+    public function test_system_roles_cannot_be_deleted_renamed_or_retyped(): void
+    {
+        $platform = $this->platformAdmin();
+
+        foreach (Role::systemNames() as $name) {
+            $role = Role::findByName($name, 'web');
 
             $this->actingAs($platform)->delete(route('roles.destroy', $role))->assertForbidden();
+            $this->actingAs($platform)->put(route('roles.update', $role), ['name' => $name.' 2', 'type' => $role->type->value])
+                ->assertSessionHasErrors('name');
+            $other = $role->type === RoleType::Company ? 'platform' : 'company';
+            $this->actingAs($platform)->put(route('roles.update', $role), ['name' => $name, 'type' => $other])
+                ->assertSessionHasErrors('type');
         }
     }
 

@@ -51,6 +51,11 @@ class DatabaseSeeder extends Seeder
 
         $company = Company::firstOrCreate(['name' => $seed['company']]);
 
+        // La empresa del seeder no pasa por el asistente de registro.
+        if ($company->onboarded_at === null) {
+            $company->forceFill(['onboarded_at' => now()])->save();
+        }
+
         $team = $company->teams()->firstOrCreate(['name' => $seed['team']]);
 
         $admin = User::updateOrCreate(

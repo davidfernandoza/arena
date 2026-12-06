@@ -19,6 +19,9 @@ class CompanyResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'is_active' => $this->is_active,
+            'logo' => $this->logoUrl(),
+            'onboarded' => $this->onboarded_at !== null,
             'users_count' => $this->whenCounted('users'),
             'teams_count' => $this->whenCounted('teams'),
         ];

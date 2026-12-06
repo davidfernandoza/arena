@@ -13,6 +13,7 @@ use App\Models\Project;
 use App\Models\Status;
 use App\Models\User;
 use App\Rules\SameCompany;
+use App\Support\RichText;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -36,7 +37,8 @@ class FormSettingsRequest extends FormRequest
         return [
             'id_company' => $this->companyRules(),
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            // HTML del editor con formato (bloque X); se limpia en attributesForForm().
+            'description' => ['nullable', 'string', 'max:'.RichText::MAX_LENGTH],
             'type' => ['required', Rule::enum(FormType::class)],
             'task_name_base' => ['required', 'string', 'max:120'],
             'id_group' => ['required', 'integer'],
@@ -44,6 +46,39 @@ class FormSettingsRequest extends FormRequest
             'users' => ['array'],
             'users.*' => ['integer', 'distinct', SameCompany::exists(User::class, $this->companyId())],
         ];
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve los datos del formulario listos para guardar, con la descripción limpia.
+     *
+     * Paso a paso:
+     * - Toma nombre, descripción, tipo, nombre base, grupo y estado ya validados.
+     * - Pasa la descripción por RichText::sanitize() sin imágenes permitidas (la ve gente
+     *   de afuera en la página pública).
+     * - Agrega la empresa resuelta (companyId()).
+     *
+     * Parámetros:
+     * - (ninguno; usa la petición validada).
+     *
+     * Retorna:
+     * - array<string, mixed>: columnas para Form::create()/update().
+     *
+     * Quién llama a este método y para qué:
+     * - FormController::store() y update().
+     *
+     * A quién llama este método y para qué:
+     * - RichText::sanitize(), companyId().
+     *
+     * @return array<string, mixed>
+     */
+    public function attributesForForm(): array
+    {
+        $attributes = $this->safe()->only(['name', 'description', 'type', 'task_name_base', 'id_group', 'id_status']);
+        $description = $attributes['description'] ?? null;
+        $attributes['description'] = RichText::sanitize(is_string($description) ? $description : null);
+
+        return [...$attributes, 'id_company' => $this->companyId()];
     }
 
     /**

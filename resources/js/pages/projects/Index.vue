@@ -5,15 +5,16 @@ import { computed, ref, watch } from 'vue';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
 import DataTable from '@/components/common/DataTable.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import SelectField from '@/components/common/SelectField.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import TeamLeaders from '@/components/teams/TeamLeaders.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useFormSheet } from '@/composables/useFormSheet';
+import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
 import type { Paginated, ProjectRow, SelectOption } from '@/types';
 
@@ -21,6 +22,8 @@ const props = defineProps<{
     projects: Paginated<ProjectRow>;
     teamOptions: SelectOption[];
     companyOptions: SelectOption[];
+    /** Proyectos para "Copiar configuración de…" (bloque U), con sus teams. */
+    copyOptions: (SelectOption & { teams: number[] })[];
 }>();
 
 defineOptions({
@@ -30,7 +33,7 @@ defineOptions({
 });
 
 const { can } = usePermissions();
-const { open, create, close } = useFormSheet<ProjectRow>();
+const { open, create, close } = useFormDialog<ProjectRow>();
 
 const columns = [
     { key: 'name', label: 'Nombre' },
@@ -43,11 +46,39 @@ const columns = [
 
 const companyId = ref<number | null>(null);
 const teams = ref<number[]>([]);
+const copyFrom = ref<number | null>(null);
 
 watch(open, (isOpen) => {
     if (isOpen) {
         companyId.value = null;
         teams.value = [];
+        copyFrom.value = null;
+    }
+});
+
+// Solo se copia de proyectos de la misma empresa del proyecto nuevo.
+const copyChoices = computed(() =>
+    companyId.value === null
+        ? props.copyOptions
+        : props.copyOptions.filter(
+              (project) => project.company_id === companyId.value,
+          ),
+);
+
+watch(companyId, () => {
+    if (
+        !copyChoices.value.some((project) => project.value === copyFrom.value)
+    ) {
+        copyFrom.value = null;
+    }
+});
+
+// Al elegir el proyecto origen se suman sus teams (el servidor también los copia).
+watch(copyFrom, (id) => {
+    const source = props.copyOptions.find((project) => project.value === id);
+
+    if (source) {
+        teams.value = [...new Set([...teams.value, ...source.teams])];
     }
 });
 
@@ -95,10 +126,10 @@ const teamChoices = computed(() =>
         </DataTable>
     </div>
 
-    <FormSheet
+    <FormDialog
         v-model:open="open"
         title="Nuevo proyecto"
-        description="Se crea con estados por defecto y un Backlog listo para usar."
+        description="Se crea con estados por defecto y un Backlog, o con la configuración de otro proyecto."
     >
         <Form
             v-bind="ProjectController.store.form()"
@@ -123,6 +154,33 @@ const teamChoices = computed(() =>
                 <InputError :message="errors.name" />
             </div>
 
+            <div v-if="copyChoices.length" class="grid gap-2">
+                <Label for="copy_from">Copiar configuración de…</Label>
+                <select
+                    id="copy_from"
+                    v-model="copyFrom"
+                    name="copy_from"
+                    class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                >
+                    <option :value="null">
+                        No copiar (estados por defecto y Backlog)
+                    </option>
+                    <option
+                        v-for="project in copyChoices"
+                        :key="project.value"
+                        :value="project.value"
+                    >
+                        {{ project.label }}
+                    </option>
+                </select>
+                <p class="text-xs text-muted-foreground">
+                    Copia estados, áreas, grupos, dependencias y teams. No copia
+                    tareas, comentarios, archivos ni formularios. Si hay área de
+                    sprints, empieza en el Sprint 1.
+                </p>
+                <InputError :message="errors.copy_from" />
+            </div>
+
             <div class="grid gap-2">
                 <Label>Teams</Label>
                 <MultiSelect
@@ -132,12 +190,14 @@ const teamChoices = computed(() =>
                     placeholder="Elegir teams"
                 />
                 <p class="text-xs text-muted-foreground">
-                    Los miembros de estos teams podrán ver el proyecto.
+                    Los miembros de estos teams podrán ver el proyecto. Sus
+                    líderes son los líderes del proyecto.
                 </p>
+                <TeamLeaders :selected="teams" :options="teamChoices" />
                 <InputError :message="errors.teams ?? errors['teams.0']" />
             </div>
 
             <Button type="submit" :disabled="processing">Crear proyecto</Button>
         </Form>
-    </FormSheet>
+    </FormDialog>
 </template>

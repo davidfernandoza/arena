@@ -54,8 +54,10 @@ class UserRequest extends FormRequest
             'roles' => ['array'],
             'roles.*' => [
                 'integer', 'distinct',
-                Rule::exists(Role::class, 'id'),
-                Rule::when(! $this->actor()->isPlatformUser(), [Rule::notIn(Role::query()->platform()->pluck('id')->all())]),
+                // Bloque K: globales + los de la empresa del usuario; una empresa nunca asigna roles de plataforma.
+                Rule::in(Role::query()->availableTo($this->companyId())
+                    ->unless($this->actor()->isPlatformUser(), fn ($query) => $query->company())
+                    ->pluck('id')->all()),
             ],
             'teams' => ['array'],
             'teams.*' => ['integer', 'distinct', SameCompany::exists(Team::class, $this->companyId())],
@@ -127,7 +129,7 @@ class UserRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['roles.*.not_in' => 'Solo un super-administrador puede asignar este rol.'];
+        return ['roles.*.in' => 'Solo un super-administrador puede asignar este rol.'];
     }
 
     protected function currentCompanyId(): ?int

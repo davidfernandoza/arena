@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\RoleType;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,5 +31,29 @@ class DatabaseSeederTest extends TestCase
         $this->assertTrue($admin->hasRole(config('arena.super_admin_role')));
         $this->assertTrue($admin->hasAllPermissions(Permission::all()));
         $this->assertNotNull($admin->email_verified_at);
+    }
+
+    public function test_seeder_creates_platform_role_and_company_role_templates(): void
+    {
+        config([
+            'arena.seed.admin.email' => 'admin@example.com',
+            'arena.seed.admin.password' => 'secret-password',
+        ]);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(RoleType::Platform, Role::findByName(config('arena.super_admin_role'), 'web')->type);
+
+        foreach ([config('arena.company_admin_role'), 'product manager', 'cliente'] as $name) {
+            $role = Role::findByName($name, 'web');
+
+            $this->assertSame(RoleType::Company, $role->type);
+            $this->assertTrue($role->isSystem());
+            $this->assertFalse($role->hasPermissionTo(Role::PLATFORM_PERMISSION));
+        }
+
+        $this->assertFalse(Role::findByName('cliente', 'web')->hasPermissionTo('tasks.create'));
+        $this->assertTrue(Role::findByName('product manager', 'web')->hasPermissionTo('tasks.create'));
+        $this->assertNull(Role::query()->where('name', 'miembro')->first());
     }
 }

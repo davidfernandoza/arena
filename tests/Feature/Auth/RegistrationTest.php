@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -15,6 +18,7 @@ class RegistrationTest extends TestCase
         parent::setUp();
 
         $this->skipUnlessFortifyHas(Features::registration());
+        $this->seed(RolesAndPermissionsSeeder::class);
     }
 
     public function test_registration_screen_can_be_rendered()
@@ -35,5 +39,39 @@ class RegistrationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    public function test_registration_creates_company_with_temporary_name_and_admin_role(): void
+    {
+        $this->post(route('register.store'), [
+            'full_name' => 'Ana Pérez',
+            'email' => 'ana@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        $user = User::query()->where('email', 'ana@example.com')->sole();
+        $company = $user->company;
+
+        $this->assertSame('Empresa de Ana Pérez', $company->name);
+        $this->assertSame($user->id, $company->id_owner);
+        $this->assertSame(1, $company->onboarding_step);
+        $this->assertNull($company->onboarded_at);
+        $this->assertTrue($user->hasRole(Config::string('arena.company_admin_role')));
+        $this->assertFalse($user->isPlatformUser());
+        $this->assertNull($user->email_verified_at);
+    }
+
+    public function test_unverified_owner_must_verify_email_before_onboarding(): void
+    {
+        $this->post(route('register.store'), [
+            'full_name' => 'Ana Pérez',
+            'email' => 'ana@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        $this->get(route('onboarding.show'))->assertRedirect(route('verification.notice'));
+        $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
     }
 }

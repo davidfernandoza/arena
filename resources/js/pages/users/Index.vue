@@ -1,28 +1,33 @@
 <script setup lang="ts">
 import { Form, Head, Link, router } from '@inertiajs/vue3';
-import { Pencil, Plus, RotateCcw, Trash2 } from '@lucide/vue';
+import { Pencil, Plus, RotateCcw, Send, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import UserController from '@/actions/App/Http/Controllers/UserController';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import DataTable from '@/components/common/DataTable.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import SelectField from '@/components/common/SelectField.vue';
+import UserAvatar from '@/components/common/UserAvatar.vue';
 import Heading from '@/components/Heading.vue';
+import InvitationList from '@/components/invitations/InvitationList.vue';
+import InviteForm from '@/components/invitations/InviteForm.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useFormSheet } from '@/composables/useFormSheet';
+import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
-import type { Paginated, SelectOption, UserRow } from '@/types';
+import type { InvitationRow, Paginated, SelectOption, UserRow } from '@/types';
 
 const props = defineProps<{
     users: Paginated<UserRow>;
     roleOptions: SelectOption[];
+    inviteRoleOptions: SelectOption[];
     teamOptions: SelectOption[];
+    invitations: InvitationRow[];
     companyOptions: SelectOption[];
     filters: { trashed: boolean };
 }>();
@@ -34,7 +39,8 @@ defineOptions({
 });
 
 const { can } = usePermissions();
-const { open, editing, create, edit, close } = useFormSheet<UserRow>();
+const { open, editing, create, edit, close } = useFormDialog<UserRow>();
+const inviting = ref(false);
 
 const columns = [
     { key: 'full_name', label: 'Nombre' },
@@ -63,6 +69,17 @@ const teamChoices = computed(() =>
         ? props.teamOptions
         : props.teamOptions.filter(
               (team) => team.company_id === companyId.value,
+          ),
+);
+
+// Bloque K: roles globales + los de la empresa elegida (plataforma elige empresa).
+const roleChoices = computed(() =>
+    companyId.value === null
+        ? props.roleOptions
+        : props.roleOptions.filter(
+              (role) =>
+                  role.company_id == null ||
+                  role.company_id === companyId.value,
           ),
 );
 
@@ -95,10 +112,23 @@ function restore(user: UserRow): void {
                 </Button>
                 <Button
                     v-if="can('users.create') && !filters.trashed"
+                    variant="outline"
                     @click="create"
                 >
                     <Plus /> Nuevo usuario
                 </Button>
+                <Button
+                    v-if="can('users.create') && !filters.trashed"
+                    @click="inviting = true"
+                >
+                    <Send /> Invitar
+                </Button>
+            </template>
+            <template #cell-full_name="{ row }">
+                <span class="flex items-center gap-2">
+                    <UserAvatar :user="row" size="size-7" />
+                    {{ row.full_name }}
+                </span>
             </template>
             <template #cell-roles="{ row }">
                 <div class="flex flex-wrap gap-1">
@@ -154,9 +184,33 @@ function restore(user: UserRow): void {
                 </template>
             </template>
         </DataTable>
+
+        <section
+            v-if="can('users.create') && !filters.trashed"
+            class="flex flex-col gap-3"
+        >
+            <h2 class="text-sm font-medium">Invitaciones pendientes</h2>
+            <InvitationList
+                :invitations="invitations"
+                :show-company="companyOptions.length > 0"
+            />
+        </section>
     </div>
 
-    <FormSheet
+    <FormDialog
+        v-model:open="inviting"
+        title="Invitar usuario"
+        description="La persona crea su contraseña desde el enlace del correo."
+    >
+        <InviteForm
+            :role-options="inviteRoleOptions"
+            :team-options="teamOptions"
+            :company-options="companyOptions"
+            @success="inviting = false"
+        />
+    </FormDialog>
+
+    <FormDialog
         v-model:open="open"
         :title="editing ? 'Editar usuario' : 'Nuevo usuario'"
     >
@@ -235,7 +289,7 @@ function restore(user: UserRow): void {
                 <MultiSelect
                     v-model="roles"
                     name="roles"
-                    :options="roleOptions"
+                    :options="roleChoices"
                     placeholder="Elegir roles"
                 />
                 <InputError :message="errors.roles ?? errors['roles.0']" />
@@ -254,5 +308,5 @@ function restore(user: UserRow): void {
 
             <Button type="submit" :disabled="processing">Guardar</Button>
         </Form>
-    </FormSheet>
+    </FormDialog>
 </template>

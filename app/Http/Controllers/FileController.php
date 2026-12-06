@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Files\StoreFiles;
+use App\Actions\Notifications\NotifyProjectEvent;
+use App\Enums\NotificationEvent;
 use App\Http\Requests\FileUploadRequest;
 use App\Models\File;
 use App\Models\Project;
+use App\Models\Task;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -19,9 +22,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class FileController extends Controller
 {
-    public function store(FileUploadRequest $request, Project $project, StoreFiles $storeFiles): RedirectResponse
+    public function store(FileUploadRequest $request, Project $project, StoreFiles $storeFiles, NotifyProjectEvent $notify): RedirectResponse
     {
-        $files = $storeFiles->handle($request->owner(), $request->file('files', []));
+        $owner = $request->owner();
+        $files = $storeFiles->handle($owner, $request->file('files', []));
+
+        // Bloque A: adjuntar a una tarea avisa (comentarios ya avisan como comentario).
+        if ($owner instanceof Task && $files !== []) {
+            $notify->forTask(NotificationEvent::FileAttached, $owner);
+        }
 
         return $this->backWithSuccess(count($files) === 1 ? 'Archivo subido.' : count($files).' archivos subidos.');
     }

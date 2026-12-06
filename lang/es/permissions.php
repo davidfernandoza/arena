@@ -29,6 +29,7 @@ return [
         'companies.view-all' => 'Ver y administrar todas las empresas y los roles',
         'projects.view-all' => 'Ver todos los proyectos de su empresa',
         'tasks.view-all' => 'Ver todas las tareas de su empresa',
+        'documents.view-all' => 'Ver y administrar todas las áreas de documentos de la empresa',
         'activity.view' => 'Ver la actividad (auditoría) de su empresa',
     ],
 

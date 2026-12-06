@@ -53,9 +53,11 @@ class PermissionCatalog
      * - Por cada módulo arma sus permisos "<modulo>.<accion>".
      * - Agrega un grupo "Especiales" con extra_permissions.
      * - Traduce etiquetas con lang/es/permissions.php.
+     * - Si viene $only (bloque K), deja solo esos permisos y quita los grupos vacíos:
+     *   un admin de empresa solo ve los permisos que él mismo tiene.
      *
      * Parámetros:
-     * - Ninguno.
+     * - $only: nombres permitidos, o null para todos.
      *
      * Retorna:
      * - Lista de grupos: key (módulo), label (nombre visible) y permissions
@@ -63,15 +65,16 @@ class PermissionCatalog
      *
      * Quién llama a este método y para qué:
      * - names(): obtener la lista plana.
-     * - RoleController::index(): mostrar checkboxes agrupados.
+     * - RoleController::index(): mostrar checkboxes agrupados (filtrados si es empresa).
      *
      * A quién llama este método y para qué:
      * - Config::array(): lee módulos, acciones y especiales.
      * - label(): traduce cada etiqueta.
      *
+     * @param  array<int, string>|null  $only
      * @return array<int, array{key: string, label: string, permissions: array<int, array{name: string, label: string}>}>
      */
-    public static function groups(): array
+    public static function groups(?array $only = null): array
     {
         $groups = [];
 
@@ -93,7 +96,21 @@ class PermissionCatalog
 
         $groups[] = ['key' => 'extra', 'label' => self::label('permissions.modules.extra'), 'permissions' => $extra];
 
-        return $groups;
+        if ($only === null) {
+            return $groups;
+        }
+
+        $filtered = [];
+
+        foreach ($groups as $group) {
+            $group['permissions'] = array_values(array_filter($group['permissions'], fn (array $permission): bool => in_array($permission['name'], $only, true)));
+
+            if ($group['permissions'] !== []) {
+                $filtered[] = $group;
+            }
+        }
+
+        return $filtered;
     }
 
     /**

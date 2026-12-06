@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Files\ReplaceImage;
 use App\Http\Requests\CompanyRequest;
 use App\Http\Resources\CompanyResource;
 use App\Models\Company;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -34,16 +36,65 @@ class CompanyController extends Controller
         ]);
     }
 
-    public function store(CompanyRequest $request): RedirectResponse
+    /**
+     * Qué hace (simple):
+     * - Crea una empresa con su logo opcional.
+     *
+     * Paso a paso:
+     * - CompanyRequest valida (nombre único, activa, logo).
+     * - Crea la empresa y guarda el logo con ReplaceImage.
+     *
+     * Parámetros:
+     * - $request: name, is_active, logo.
+     * - $replaceImage: acción que guarda el logo.
+     *
+     * Retorna:
+     * - RedirectResponse: vuelve con aviso.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta POST /companies.
+     *
+     * A quién llama este método y para qué:
+     * - Company::create(), ReplaceImage::handle().
+     */
+    public function store(CompanyRequest $request, ReplaceImage $replaceImage): RedirectResponse
     {
-        Company::create($request->validated());
+        DB::transaction(function () use ($request, $replaceImage): void {
+            $company = Company::create($request->safe()->except(['logo', 'remove_logo']));
+            $replaceImage->handle($company, 'id_logo_file', $request->file('logo'));
+        });
 
         return $this->backWithSuccess('Empresa creada.');
     }
 
-    public function update(CompanyRequest $request, Company $company): RedirectResponse
+    /**
+     * Qué hace (simple):
+     * - Edita nombre, estado (activa) y logo de una empresa.
+     *
+     * Paso a paso:
+     * - CompanyRequest valida (no se puede desactivar la propia empresa).
+     * - Guarda los datos y cambia o quita el logo con ReplaceImage.
+     *
+     * Parámetros:
+     * - $request: name, is_active, logo, remove_logo.
+     * - $company: empresa a editar.
+     * - $replaceImage: acción que guarda el logo.
+     *
+     * Retorna:
+     * - RedirectResponse: vuelve con aviso.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta PUT /companies/{company}.
+     *
+     * A quién llama este método y para qué:
+     * - Model::update(), ReplaceImage::handle().
+     */
+    public function update(CompanyRequest $request, Company $company, ReplaceImage $replaceImage): RedirectResponse
     {
-        $company->update($request->validated());
+        DB::transaction(function () use ($request, $company, $replaceImage): void {
+            $company->update($request->safe()->except(['logo', 'remove_logo']));
+            $replaceImage->handle($company, 'id_logo_file', $request->file('logo'), $request->boolean('remove_logo'));
+        });
 
         return $this->backWithSuccess('Empresa actualizada.');
     }

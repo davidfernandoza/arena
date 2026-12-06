@@ -25,7 +25,14 @@ declare module '@inertiajs/core' {
                 extensions: string[];
                 max_kb: number;
                 max_per_upload: number;
+                /** Visores en línea (bloque W): tope para leer en el navegador. */
+                preview_max_kb: number;
+                preview_max_rows: number;
             };
+            /** Foto de perfil y logo: lado del cuadrado recortado (px). */
+            imageRules: { size: number };
+            /** Campanita (bloque A): avisos sin leer. */
+            unreadNotifications: number;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

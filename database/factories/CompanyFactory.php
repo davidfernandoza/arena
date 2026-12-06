@@ -21,4 +21,12 @@ class CompanyFactory extends Factory
             'name' => fake()->unique()->company(),
         ];
     }
+
+    /**
+     * Empresa desactivada: sus usuarios no pueden entrar.
+     */
+    public function inactive(): static
+    {
+        return $this->state(fn (): array => ['is_active' => false]);
+    }
 }

@@ -3,13 +3,13 @@ import { Form, Head, Link } from '@inertiajs/vue3';
 import { Plus } from '@lucide/vue';
 import FormController from '@/actions/App/Http/Controllers/FormController';
 import DataTable from '@/components/common/DataTable.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import CopyLinkButton from '@/components/forms/CopyLinkButton.vue';
 import FormSettingsFields from '@/components/forms/FormSettingsFields.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useFormSheet } from '@/composables/useFormSheet';
+import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
 import type { FormRow, Paginated, SelectOption } from '@/types';
 
@@ -29,12 +29,13 @@ defineOptions({
 });
 
 const { can } = usePermissions();
-const { open, create, close } = useFormSheet<FormRow>();
+const { open, create, close } = useFormDialog<FormRow>();
 
 const columns = [
     { key: 'name', label: 'Nombre' },
     { key: 'type_label', label: 'Tipo' },
     { key: 'task_counter', label: 'Respuestas' },
+    { key: 'is_accepting_responses', label: 'Recepción' },
     { key: 'link', label: 'Link' },
 ];
 </script>
@@ -68,13 +69,22 @@ const columns = [
                     {{ row.type === 'public' ? 'Público' : 'Cerrado' }}
                 </Badge>
             </template>
+            <template #cell-is_accepting_responses="{ row }">
+                <Badge
+                    :variant="
+                        row.is_accepting_responses ? 'secondary' : 'destructive'
+                    "
+                >
+                    {{ row.is_accepting_responses ? 'Abierta' : 'Cerrada' }}
+                </Badge>
+            </template>
             <template #cell-link="{ row }"
                 ><CopyLinkButton :url="row.public_url"
             /></template>
         </DataTable>
     </div>
 
-    <FormSheet v-model:open="open" title="Nuevo formulario">
+    <FormDialog v-model:open="open" title="Nuevo formulario">
         <Form
             v-bind="FormController.store.form()"
             class="flex flex-col gap-4"
@@ -94,5 +104,5 @@ const columns = [
                 >Crear y agregar campos</Button
             >
         </Form>
-    </FormSheet>
+    </FormDialog>
 </template>

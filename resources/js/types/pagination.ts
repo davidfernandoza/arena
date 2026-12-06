@@ -21,5 +21,17 @@ export type Paginated<T> = {
 export type SelectOption = {
     value: number;
     label: string;
-    company_id?: number;
+    company_id?: number | null;
+    /** Solo en opciones de teams: nombre del líder del team (o null). */
+    leader?: string | null;
+    /** Solo en opciones de personas: URL de la foto (o null). */
+    avatar?: string | null;
+};
+
+/**
+ * Opción de select con valor texto (ej. enums: tipo de rol, prioridad).
+ */
+export type StringOption = {
+    value: string;
+    label: string;
 };

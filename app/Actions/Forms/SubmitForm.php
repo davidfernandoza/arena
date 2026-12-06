@@ -5,6 +5,7 @@ namespace App\Actions\Forms;
 use App\Actions\Files\StoreFiles;
 use App\Actions\Tasks\CreateTask;
 use App\Enums\AttributeType;
+use App\Enums\NotificationEvent;
 use App\Enums\TaskPriority;
 use App\Models\Form;
 use App\Models\Response;
@@ -67,6 +68,7 @@ class SubmitForm
                 ['name' => $this->taskName($form, $answers), 'priority' => TaskPriority::Normal->value],
                 ['groups' => [$form->id_group]],
                 $creator,
+                NotificationEvent::FormTaskCreated,
             );
 
             foreach ($form->fields as $field) {

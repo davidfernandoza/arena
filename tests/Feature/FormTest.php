@@ -10,6 +10,7 @@ use App\Models\ModelAttribute;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\RichText;
 use Database\Seeders\ModelAttributesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -85,6 +86,40 @@ class FormTest extends TestCase
         $this->assertSame([$form->id_group], $task->groups()->pluck('groups.id')->all());
         $this->assertSame(3, $task->responses()->count());
         $this->assertSame(1, $task->responses()->where('id_attribute', $attachment->id)->sole()->files()->count());
+    }
+
+    public function test_form_description_keeps_format_but_is_sanitized(): void
+    {
+        $form = $this->createForm();
+
+        $this->actingAs($this->admin)->put(route('forms.update', $form), [
+            'name' => $form->name,
+            'type' => $form->type->value,
+            'task_name_base' => $form->task_name_base,
+            'id_group' => $form->id_group,
+            'id_status' => $form->id_status,
+            'description' => '<p><strong>Hola</strong></p><script>alert(1)</script><img src="/files/1"><a href="javascript:alert(1)">x</a>',
+        ])->assertSessionHasNoErrors();
+
+        $description = (string) $form->fresh()->description;
+        $this->assertStringContainsString('<strong>Hola</strong>', $description);
+        $this->assertStringNotContainsString('script', $description);
+        $this->assertStringNotContainsString('<img', $description);
+        $this->assertStringNotContainsString('javascript', $description);
+
+        auth()->logout();
+        $this->get(route('forms.fill', $form->uuid))
+            ->assertInertia(fn (Assert $page) => $page->where('form.description', $description));
+    }
+
+    public function test_old_plain_text_descriptions_become_safe_paragraphs(): void
+    {
+        $this->assertSame(
+            '<p>Línea 1<br />si a &lt; b &amp; c &gt; d</p><p>Otro párrafo</p>',
+            RichText::fromStored("Línea 1\nsi a < b & c > d\n\nOtro párrafo"),
+        );
+        $this->assertSame('<p>ok</p>', RichText::fromStored('<p onclick="x()">ok</p>'));
+        $this->assertNull(RichText::fromStored("  \n "));
     }
 
     public function test_without_task_name_field_the_name_is_base_and_number(): void
@@ -201,5 +236,79 @@ class FormTest extends TestCase
             'id_group' => $foreign->groups()->withoutGlobalScopes()->first()->id,
             'id_status' => $foreign->statuses()->first()->id,
         ])->assertSessionHasErrors('id_group');
+    }
+
+    public function test_closed_reception_shows_notice_and_rejects_answers(): void
+    {
+        $form = $this->createForm();
+        $this->addField($form, AttributeType::Text, ['is_required' => true]);
+
+        $this->actingAs($this->admin)->patch(route('forms.responses', $form), ['accepting' => false])
+            ->assertSessionHasNoErrors();
+        $this->assertFalse($form->fresh()->is_accepting_responses);
+        auth()->logout();
+
+        $this->get(route('forms.fill', $form->uuid))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('public/FormFill')
+                ->where('accepting', false)
+                ->has('form.fields', 0));
+        $this->post(route('forms.submit', $form->uuid), [])
+            ->assertSessionHasErrors('form')
+            ->assertSessionDoesntHaveErrors('answers.'.$form->fields()->sole()->id);
+        $this->assertSame(0, Task::count());
+
+        $this->actingAs($this->admin)->patch(route('forms.responses', $form), ['accepting' => true]);
+        auth()->logout();
+        $this->post(route('forms.submit', $form->uuid), ['answers' => [$form->fields()->sole()->id => 'Hola']])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(1, Task::count());
+    }
+
+    public function test_only_editors_open_or_close_reception(): void
+    {
+        $form = $this->createForm();
+        $outsider = $this->companyAdmin();
+
+        $this->actingAs($outsider)->patch(route('forms.responses', $form), ['accepting' => false])->assertNotFound();
+        $this->assertTrue($form->fresh()->is_accepting_responses);
+    }
+
+    public function test_duplicate_copies_fields_options_and_users_with_a_new_link(): void
+    {
+        $form = $this->createForm(FormType::Closed);
+        $allowed = User::factory()->create(['id_company' => $this->admin->id_company]);
+        $form->syncPivot($form->users(), [$allowed->id]);
+        $this->addField($form, AttributeType::Options, ['options' => [['name' => 'Alta'], ['name' => 'Baja']], 'is_required' => true])
+            ->assertSessionHasNoErrors();
+
+        $response = $this->actingAs($this->admin)->post(route('forms.duplicate', $form));
+
+        $copy = Form::whereKeyNot($form->id)->sole();
+        $response->assertRedirect(route('forms.show', $copy));
+        $this->assertSame('Copia de Reporte de bug', $copy->name);
+        $this->assertNotSame($form->uuid, $copy->uuid);
+        $this->assertSame(0, $copy->task_counter);
+        $this->assertTrue($copy->is_accepting_responses);
+        $this->assertSame(FormType::Closed, $copy->type);
+        $this->assertSame([$allowed->id], $copy->users()->pluck('users.id')->all());
+
+        $field = $copy->fields()->sole();
+        $this->assertTrue($field->is_required);
+        $this->assertSame(['Alta', 'Baja'], $field->options()->pluck('name')->all());
+        $this->assertSame(2, $form->fields()->sole()->options()->count(), 'El original queda igual.');
+    }
+
+    public function test_builder_sends_preview_like_the_public_page(): void
+    {
+        $form = $this->createForm();
+        $this->addField($form, AttributeType::TaskName);
+        $this->addField($form, AttributeType::Options, ['options' => [['name' => 'Web']], 'position' => 1]);
+
+        $this->actingAs($this->admin)->get(route('forms.show', $form))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('forms/Show')
+                ->has('preview', 2)
+                ->where('preview.0.type', AttributeType::Text->value)
+                ->where('preview.1.options.0.label', 'Web')
+                ->where('form.is_accepting_responses', true));
     }
 }

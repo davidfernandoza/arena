@@ -52,4 +52,43 @@ class FileRules
 
         return ['file', 'max:'.Config::integer('arena.files.max_kb'), "extensions:{$extensions}", "mimes:{$extensions}"];
     }
+
+    /**
+     * Qué hace (simple):
+     * - Reglas para una imagen de perfil (avatar o logo) opcional y el check para quitarla.
+     *
+     * Paso a paso:
+     * - Imagen opcional: tipo real y extensión de config('arena.images.extensions'),
+     *   tamaño máximo y medidas máximas (cuadrada o no, el navegador ya la recorta).
+     * - Campo "remove_{campo}" booleano para quitar la imagen actual.
+     *
+     * Parámetros:
+     * - $field: nombre del campo (avatar o logo).
+     *
+     * Retorna:
+     * - array<string, array<int, string>>: reglas para el FormRequest.
+     *
+     * Quién llama a este método y para qué:
+     * - ProfileUpdateRequest, CompanyRequest, OnboardingCompanyRequest e
+     *   InvitationAcceptController (aceptar invitación).
+     *
+     * A quién llama este método y para qué:
+     * - Config (arena.images).
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function image(string $field): array
+    {
+        $extensions = implode(',', Config::array('arena.images.extensions'));
+        $max = Config::integer('arena.images.max_dimension');
+
+        return [
+            $field => [
+                'nullable', 'image', 'max:'.Config::integer('arena.images.max_kb'),
+                "extensions:{$extensions}", "mimes:{$extensions}",
+                "dimensions:max_width={$max},max_height={$max}",
+            ],
+            "remove_{$field}" => ['sometimes', 'boolean'],
+        ];
+    }
 }

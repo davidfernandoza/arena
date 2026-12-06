@@ -216,4 +216,99 @@ class TaskManagementTest extends TestCase
         $this->actingAs($member)->get(route('projects.tasks.index', [$this->project, 'view' => 'old']))
             ->assertInertia(fn (Assert $page) => $page->has('tasks', 0)->has('oldTasks.data', 1)->where('oldTasks.data.0.id', $oldest->id));
     }
+
+    public function test_inline_edit_of_one_field_keeps_the_rest(): void
+    {
+        $member = $this->member();
+        $this->setUpProject($member);
+        $this->joinProjectTeam($member);
+        $mate = User::factory()->create(['id_company' => $member->id_company]);
+        $this->project->teams()->first()->users()->attach($mate->id);
+
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload([
+            'description' => '<p>Texto</p>',
+            'id_responsible' => $member->id,
+            'watchers' => [$mate->id],
+            'end_date' => '2026-12-20',
+        ]))->assertSessionHasNoErrors();
+        $task = Task::sole();
+
+        $this->actingAs($member)->put(route('projects.tasks.update', [$this->project, $task]), ['priority' => 'baja', 'inline' => 1])
+            ->assertSessionHasNoErrors();
+
+        $task->refresh();
+        $this->assertSame('baja', $task->priority->value);
+        $this->assertSame('Diseñar login', $task->name);
+        $this->assertSame('<p>Texto</p>', $task->description);
+        $this->assertSame('2026-12-20', $task->end_date?->toDateString());
+        $this->assertSame([$this->backlog->id], $task->groups()->pluck('groups.id')->all());
+        $this->assertSame([$member->id], $task->users()->wherePivot('is_responsible', true)->pluck('users.id')->all());
+        $this->assertContains($mate->id, $task->users()->pluck('users.id')->all());
+
+        // Cambiar solo la fecha de inicio a una posterior a la entrega guardada falla.
+        $this->actingAs($member)->put(route('projects.tasks.update', [$this->project, $task]), ['start_date' => '2026-12-25'])
+            ->assertSessionHasErrors('start_date');
+    }
+
+    public function test_only_one_responsible_and_people_must_be_in_project_teams(): void
+    {
+        $member = $this->member();
+        $this->setUpProject($member);
+        $this->joinProjectTeam($member);
+        $mate = User::factory()->create(['id_company' => $member->id_company]);
+        $this->project->teams()->first()->users()->attach($mate->id);
+        $outsider = User::factory()->create(['id_company' => $member->id_company]);
+
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload(['id_responsible' => $outsider->id]))
+            ->assertSessionHasErrors('id_responsible');
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload(['watchers' => [$outsider->id]]))
+            ->assertSessionHasErrors('watchers.0');
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload(['id_responsible' => [$member->id, $mate->id]]))
+            ->assertSessionHasErrors('id_responsible');
+
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload(['id_responsible' => $member->id]))
+            ->assertSessionHasNoErrors();
+        $task = Task::sole();
+
+        // Cambiar el responsable deja uno solo; el anterior sigue vinculado si estaba como creador.
+        $this->actingAs($member)->put(route('projects.tasks.update', [$this->project, $task]), ['id_responsible' => $mate->id])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([$mate->id], $task->users()->wherePivot('is_responsible', true)->pluck('users.id')->all());
+    }
+
+    public function test_description_html_is_sanitized(): void
+    {
+        $member = $this->member();
+        $this->setUpProject($member);
+        $this->joinProjectTeam($member);
+
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload([
+            'description' => '<p onclick="x()" style="color:red">Hola<script>alert(1)</script></p>'
+                .'<a href="javascript:alert(1)">a</a><img src="/files/1"><img src="https://evil.test/x.png">',
+        ]))->assertSessionHasNoErrors();
+
+        $html = (string) Task::sole()->description;
+        $this->assertStringContainsString('<p>Hola</p>', $html);
+        $this->assertStringNotContainsString('script', $html);
+        $this->assertStringNotContainsString('onclick', $html);
+        $this->assertStringNotContainsString('style', $html);
+        $this->assertStringNotContainsString('javascript', $html);
+        $this->assertStringNotContainsString('<img', $html, 'Al crear no hay archivos de la tarea: ninguna imagen pasa.');
+    }
+
+    public function test_column_preferences_are_saved_and_validated(): void
+    {
+        $member = $this->member();
+
+        $this->actingAs($member)->patch(route('preferences.update'), ['key' => 'tasks.columns', 'value' => ['name', 'priority', 'status']])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($member)->patch(route('preferences.update'), ['key' => 'tasks.collapsed_statuses', 'value' => [3, 4]])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($member)->patch(route('preferences.update'), ['key' => 'tasks.columns', 'value' => ['password']])
+            ->assertSessionHasErrors('value.0');
+        $this->actingAs($member)->patch(route('preferences.update'), ['key' => 'otra', 'value' => []])
+            ->assertSessionHasErrors('key');
+
+        $this->assertSame(['tasks.columns' => ['name', 'priority', 'status'], 'tasks.collapsed_statuses' => [3, 4]], $member->fresh()->preferences);
+    }
 }

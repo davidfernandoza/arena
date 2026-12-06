@@ -141,3 +141,109 @@
         @apply bg-background text-foreground;
     }
 }
+
+/*
+ * Texto con formato (editor TipTap y descripción guardada, bloque 0.1).
+ * Sin plugin de tipografía: estilos mínimos para lo que permite el sanitizador.
+ */
+@layer components {
+    .rich-text {
+        @apply text-sm leading-relaxed break-words;
+    }
+
+    .rich-text > * + * {
+        @apply mt-2;
+    }
+
+    .rich-text h2 {
+        @apply text-lg font-semibold;
+    }
+
+    .rich-text h3 {
+        @apply text-base font-semibold;
+    }
+
+    .rich-text ul:not([data-type='taskList']) {
+        @apply list-disc pl-5;
+    }
+
+    .rich-text ol {
+        @apply list-decimal pl-5;
+    }
+
+    .rich-text ul[data-type='taskList'] {
+        @apply pl-0;
+    }
+
+    .rich-text li[data-type='taskItem'] {
+        @apply flex items-start gap-2;
+    }
+
+    /* El HTML guardado no lleva <input>: el check se dibuja con CSS. */
+    .rich-text li[data-type='taskItem']:not(:has(> label))::before {
+        content: '';
+        @apply mt-1 size-3.5 shrink-0 rounded-sm border border-foreground/50;
+    }
+
+    .rich-text
+        li[data-type='taskItem'][data-checked='true']:not(
+            :has(> label)
+        )::before {
+        @apply border-primary bg-primary;
+    }
+
+    .rich-text li[data-type='taskItem'][data-checked='true'] {
+        @apply text-muted-foreground line-through;
+    }
+
+    .rich-text li[data-type='taskItem'] > label {
+        @apply mt-0.5 shrink-0;
+    }
+
+    .rich-text li[data-type='taskItem'] > div {
+        @apply flex-1;
+    }
+
+    .rich-text blockquote {
+        @apply border-l-2 pl-3 text-muted-foreground;
+    }
+
+    .rich-text pre {
+        @apply overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs;
+    }
+
+    .rich-text :not(pre) > code {
+        @apply rounded bg-muted px-1 font-mono text-xs;
+    }
+
+    .rich-text a {
+        @apply text-primary underline underline-offset-2;
+    }
+
+    .rich-text img {
+        @apply max-h-96 max-w-full rounded-md border;
+    }
+
+    .rich-text table {
+        @apply w-full border-collapse text-sm;
+    }
+
+    .rich-text th,
+    .rich-text td {
+        @apply border px-2 py-1 align-top;
+    }
+
+    .rich-text th {
+        @apply bg-muted font-medium;
+    }
+
+    .rich-text hr {
+        @apply my-3;
+    }
+
+    /* Texto de ayuda del editor vacío (extensión Placeholder). */
+    .rich-text p.is-editor-empty:first-child::before {
+        content: attr(data-placeholder);
+        @apply pointer-events-none float-left h-0 text-muted-foreground;
+    }
+}

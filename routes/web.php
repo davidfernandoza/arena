@@ -3,14 +3,25 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AreaController;
 use App\Http\Controllers\CommentController;
+use App\Http\Controllers\CompanyAreaController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\CompanyDocumentController;
+use App\Http\Controllers\CompanyFolderController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\FormController;
 use App\Http\Controllers\FormFieldController;
 use App\Http\Controllers\GroupController;
+use App\Http\Controllers\InvitationAcceptController;
+use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\PreferenceController;
+use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectFormController;
+use App\Http\Controllers\ProjectNotificationRuleController;
 use App\Http\Controllers\PublicFormController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\StatusController;
@@ -25,8 +36,30 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::get('f/{uuid}', [PublicFormController::class, 'show'])->whereUuid('uuid')->name('forms.fill');
 Route::post('f/{uuid}', [PublicFormController::class, 'submit'])->whereUuid('uuid')->middleware('throttle:forms-public')->name('forms.submit');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+// Aceptar invitación (sin sesión). El token va en la URL; throttle para no probar tokens a lo loco.
+Route::middleware(['guest', 'throttle:invitations'])->group(function () {
+    Route::get('invitations/accept/{token}', [InvitationAcceptController::class, 'show'])->name('invitations.accept');
+    Route::post('invitations/accept/{token}', [InvitationAcceptController::class, 'store'])->name('invitations.accept.store');
+});
+
+// Foto de perfil y logo (bloque V). Sin "verified"/"onboarding": se ven también dentro
+// del asistente de empresa y antes de verificar el correo.
+Route::middleware('auth')->group(function () {
+    Route::get('users/{user}/avatar', [ProfileImageController::class, 'avatar'])->name('users.avatar');
+    Route::get('companies/{company}/logo', [ProfileImageController::class, 'logo'])->name('companies.logo');
+});
+
+Route::middleware(['auth', 'verified', 'onboarding'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    // Asistente de empresa nueva (solo el dueño, hasta terminarlo).
+    Route::get('onboarding', [OnboardingController::class, 'show'])->name('onboarding.show');
+    Route::put('onboarding/company', [OnboardingController::class, 'updateCompany'])->name('onboarding.company');
+    Route::post('onboarding/next', [OnboardingController::class, 'next'])->name('onboarding.next');
+    Route::post('onboarding/finish', [OnboardingController::class, 'finish'])->name('onboarding.finish');
+
+    Route::resource('invitations', InvitationController::class)->only(['store', 'destroy']);
+    Route::post('invitations/{invitation}/resend', [InvitationController::class, 'resend'])->name('invitations.resend');
 
     Route::resource('companies', CompanyController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('roles', RoleController::class)->only(['index', 'store', 'update', 'destroy']);
@@ -37,20 +70,44 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('projects', ProjectController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::resource('files', FileController::class)->only(['show', 'destroy']);
+
+    // Módulo Documentos de la empresa (bloque W).
+    Route::get('documents', [CompanyDocumentController::class, 'index'])->name('documents.index');
+    Route::post('documents/areas', [CompanyAreaController::class, 'store'])->name('documents.areas.store');
+    Route::put('documents/areas/{area}', [CompanyAreaController::class, 'update'])->name('documents.areas.update');
+    Route::delete('documents/areas/{area}', [CompanyAreaController::class, 'destroy'])->name('documents.areas.destroy');
+    Route::post('documents/areas/{area}/folders', [CompanyFolderController::class, 'store'])->name('documents.folders.store');
+    Route::put('documents/folders/{group}', [CompanyFolderController::class, 'update'])->name('documents.folders.update');
+    Route::delete('documents/folders/{group}', [CompanyFolderController::class, 'destroy'])->name('documents.folders.destroy');
+    Route::post('documents/folders/{group}/files', [CompanyFolderController::class, 'upload'])->name('documents.folders.files.store');
+
     Route::get('activity', [ActivityController::class, 'index'])->name('activity.index');
+    Route::patch('preferences', [PreferenceController::class, 'update'])->name('preferences.update');
+
+    // Notificaciones (bloque A): campanita y módulo. Cada uno solo toca sus avisos.
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/recent', [NotificationController::class, 'recent'])->name('notifications.recent');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::get('notifications/{id}/open', [NotificationController::class, 'open'])->whereUuid('id')->name('notifications.open');
+    Route::patch('notifications/{id}/read', [NotificationController::class, 'toggle'])->whereUuid('id')->name('notifications.toggle');
+    Route::put('projects/{project}/notification-rules', [ProjectNotificationRuleController::class, 'update'])->name('projects.notification-rules.update');
     Route::resource('forms', FormController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
+    Route::post('forms/{form}/duplicate', [FormController::class, 'duplicate'])->name('forms.duplicate');
+    Route::patch('forms/{form}/responses', [FormController::class, 'toggleResponses'])->name('forms.responses');
     Route::resource('forms.fields', FormFieldController::class)->only(['store', 'update', 'destroy'])->scoped(['field' => 'id']);
 
     Route::scopeBindings()->group(function () {
         Route::resource('projects.statuses', StatusController::class)->only(['store', 'update', 'destroy']);
         Route::resource('projects.areas', AreaController::class)->only(['store', 'update', 'destroy']);
         Route::post('projects/{project}/areas/{area}/sprints/{group}/close', [AreaController::class, 'closeSprint'])->name('projects.areas.sprints.close');
+        Route::post('projects/{project}/areas/{area}/sprints/{group}/move-open-tasks', [AreaController::class, 'moveOpenTasks'])->name('projects.areas.sprints.move-open-tasks');
         Route::resource('projects.groups', GroupController::class)->only(['store', 'update', 'destroy']);
         Route::resource('projects.tasks', TaskController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::patch('projects/{project}/tasks/{task}/move', [TaskController::class, 'move'])->name('projects.tasks.move');
         Route::resource('projects.tasks.comments', CommentController::class)->only(['store', 'update', 'destroy']);
         Route::post('projects/{project}/files', [FileController::class, 'store'])->name('projects.files.store');
         Route::get('projects/{project}/documents', [DocumentController::class, 'index'])->name('projects.documents.index');
+        Route::get('projects/{project}/forms', [ProjectFormController::class, 'index'])->name('projects.forms.index');
     });
 });
 

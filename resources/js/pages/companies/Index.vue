@@ -4,14 +4,16 @@ import { Pencil, Plus, Trash2 } from '@lucide/vue';
 import { computed } from 'vue';
 import CompanyController from '@/actions/App/Http/Controllers/CompanyController';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
+import ImageCropField from '@/components/common/ImageCropField.vue';
 import DataTable from '@/components/common/DataTable.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useFormSheet } from '@/composables/useFormSheet';
+import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
 import type { CompanyRow, Paginated } from '@/types';
 
@@ -26,7 +28,7 @@ defineOptions({
 });
 
 const { can } = usePermissions();
-const { open, editing, create, edit, close } = useFormSheet<CompanyRow>();
+const { open, editing, create, edit, close } = useFormDialog<CompanyRow>();
 const page = usePage();
 const deleteError = computed(
     () => page.props.errors?.company as string | undefined,
@@ -34,6 +36,7 @@ const deleteError = computed(
 
 const columns = [
     { key: 'name', label: 'Nombre' },
+    { key: 'status', label: 'Estado' },
     { key: 'users_count', label: 'Usuarios' },
     { key: 'teams_count', label: 'Teams' },
 ];
@@ -55,6 +58,28 @@ const columns = [
                 <Button v-if="can('companies.create')" @click="create"
                     ><Plus /> Nueva empresa</Button
                 >
+            </template>
+            <template #cell-name="{ row }">
+                <span class="flex items-center gap-2">
+                    <img
+                        v-if="row.logo"
+                        :src="row.logo"
+                        :alt="`Logo de ${row.name}`"
+                        class="size-7 rounded-md border object-cover"
+                    />
+                    {{ row.name }}
+                </span>
+            </template>
+            <template #cell-status="{ row }">
+                <div class="flex flex-wrap gap-1">
+                    <Badge
+                        :variant="row.is_active ? 'secondary' : 'destructive'"
+                        >{{ row.is_active ? 'Activa' : 'Desactivada' }}</Badge
+                    >
+                    <Badge v-if="!row.onboarded" variant="outline"
+                        >Configurando</Badge
+                    >
+                </div>
             </template>
             <template #actions="{ row }">
                 <Button
@@ -80,7 +105,7 @@ const columns = [
         </DataTable>
     </div>
 
-    <FormSheet
+    <FormDialog
         v-model:open="open"
         :title="editing ? 'Editar empresa' : 'Nueva empresa'"
     >
@@ -106,7 +131,37 @@ const columns = [
                 <InputError :message="errors.name" />
             </div>
 
+            <div class="grid gap-2">
+                <Label>Logo (opcional)</Label>
+                <ImageCropField
+                    name="logo"
+                    shape="square"
+                    :current="editing?.logo ?? null"
+                    :fallback="editing?.name ?? ''"
+                />
+                <InputError :message="errors.logo" />
+            </div>
+
+            <div class="grid gap-2">
+                <input type="hidden" name="is_active" value="0" />
+                <label class="flex items-center gap-2 text-sm">
+                    <input
+                        type="checkbox"
+                        name="is_active"
+                        value="1"
+                        :checked="editing?.is_active ?? true"
+                        class="size-4 accent-primary"
+                    />
+                    Activa
+                </label>
+                <p class="text-xs text-muted-foreground">
+                    Si la desactivas, sus usuarios no podrán entrar y sus
+                    invitaciones dejan de servir.
+                </p>
+                <InputError :message="errors.is_active" />
+            </div>
+
             <Button type="submit" :disabled="processing">Guardar</Button>
         </Form>
-    </FormSheet>
+    </FormDialog>
 </template>

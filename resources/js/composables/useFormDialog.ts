@@ -2,20 +2,20 @@ import { ref } from 'vue';
 
 /**
  * Qué hace (simple):
- * - Maneja el panel lateral de crear/editar de un CRUD: si está abierto y qué
+ * - Maneja la ventana (FormDialog) de crear/editar de un CRUD: si está abierta y qué
  *   registro se está editando (null = crear uno nuevo).
  *
  * Retorna:
- * - open: si el panel está abierto.
+ * - open: si la ventana está abierta.
  * - editing: registro en edición o null.
- * - create(): abre el panel vacío.
- * - edit(row): abre el panel con el registro.
- * - close(): cierra el panel (se usa al guardar con éxito).
+ * - create(): abre la ventana vacía.
+ * - edit(row): abre la ventana con el registro.
+ * - close(): cierra la ventana (se usa al guardar con éxito).
  *
  * Quién lo usa:
  * - Páginas Index de cada CRUD (teams, usuarios, roles, empresas...).
  */
-export function useFormSheet<T>() {
+export function useFormDialog<T>() {
     const open = ref(false);
     const editing = ref<T | null>(null);
 

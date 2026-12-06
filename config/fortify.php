@@ -163,7 +163,7 @@ return [
     'features' => [
         // Registro público deshabilitado: los usuarios los crea un administrador
         // porque cada usuario debe pertenecer a una empresa (users.id_company).
-        // Features::registration(),
+        Features::registration(),
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

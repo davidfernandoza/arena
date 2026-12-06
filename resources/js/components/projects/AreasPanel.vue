@@ -9,7 +9,7 @@ import { computed, ref, watch } from 'vue';
 import AreaController from '@/actions/App/Http/Controllers/AreaController';
 import GroupController from '@/actions/App/Http/Controllers/GroupController';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
-import FormSheet from '@/components/common/FormSheet.vue';
+import FormDialog from '@/components/common/FormDialog.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { useFormSheet } from '@/composables/useFormSheet';
+import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
 import type { AreaRow, AreaType, GroupRow } from '@/types';
 
@@ -46,7 +46,7 @@ const groupName = (id: number): string =>
     allGroups.value.find((group) => group.id === id)?.name ?? '';
 
 // Área
-const areaSheet = useFormSheet<AreaRow>();
+const areaSheet = useFormDialog<AreaRow>();
 const areaType = ref<AreaType>('general');
 
 watch(areaSheet.open, (isOpen) => {
@@ -65,7 +65,7 @@ const areaAction = computed(() =>
 );
 
 // Grupo
-const groupSheet = useFormSheet<GroupRow>();
+const groupSheet = useFormDialog<GroupRow>();
 const groupArea = ref<AreaRow | null>(null);
 const outGroups = ref<number[]>([]);
 
@@ -239,7 +239,7 @@ const groupAction = computed(() =>
         </section>
     </div>
 
-    <FormSheet
+    <FormDialog
         v-model:open="areaSheet.open.value"
         :title="areaSheet.editing.value ? 'Editar área' : 'Nueva área'"
     >
@@ -312,9 +312,9 @@ const groupAction = computed(() =>
 
             <Button type="submit" :disabled="processing">Guardar</Button>
         </Form>
-    </FormSheet>
+    </FormDialog>
 
-    <FormSheet
+    <FormDialog
         v-model:open="groupSheet.open.value"
         :title="
             groupSheet.editing.value
@@ -377,5 +377,5 @@ const groupAction = computed(() =>
 
             <Button type="submit" :disabled="processing">Guardar</Button>
         </Form>
-    </FormSheet>
+    </FormDialog>
 </template>

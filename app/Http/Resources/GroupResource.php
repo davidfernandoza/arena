@@ -24,6 +24,8 @@ class GroupResource extends JsonResource
             'start_date' => $this->start_date?->toDateString(),
             'end_date' => $this->end_date?->toDateString(),
             'sprint_number' => $this->sprint_number,
+            // Tareas sin cerrar del grupo (bombita roja en sprints ya cerrados, bloque 0.4).
+            'open_tasks_count' => $this->whenCounted('open_tasks'),
             'out_groups' => $this->whenLoaded('outGroups', fn () => $this->outGroups->modelKeys()),
         ];
     }

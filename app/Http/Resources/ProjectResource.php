@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Project;
+use App\Models\Team;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,7 +22,12 @@ class ProjectResource extends JsonResource
             'name' => $this->name,
             'id_company' => $this->id_company,
             'company' => new CompanyResource($this->whenLoaded('company')),
-            'teams' => $this->whenLoaded('teams', fn () => $this->teams->map->only(['id', 'name'])),
+            // Cada team con su líder si se cargó (bloque T: los líderes del proyecto son los de sus teams).
+            'teams' => $this->whenLoaded('teams', fn () => $this->teams->map(fn (Team $team): array => [
+                'id' => $team->id,
+                'name' => $team->name,
+                'leader' => $team->relationLoaded('leaders') ? $team->leaders->first()?->full_name : null,
+            ])),
             'tasks_count' => $this->whenCounted('tasks'),
         ];
     }

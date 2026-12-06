@@ -2,7 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { Button } from '@/components/ui/button';
-import { dashboard, login } from '@/routes';
+import { dashboard, login, register } from '@/routes';
 </script>
 
 <template>
@@ -31,6 +31,13 @@ import { dashboard, login } from '@/routes';
                 </Link>
                 <Link v-else :href="login()">Iniciar sesión</Link>
             </Button>
+            <Link
+                v-if="!$page.props.auth.user"
+                :href="register()"
+                class="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            >
+                Registra tu empresa
+            </Link>
         </main>
     </div>
 </template>

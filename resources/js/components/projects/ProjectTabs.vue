@@ -1,18 +1,19 @@
 <script setup lang="ts">
 /**
- * Pestañas de un proyecto: Tareas, Documentos y Configuración (según permisos).
+ * Pestañas de un proyecto: Tareas, Documentos, Formularios y Configuración (según permisos).
  * Se usa arriba de cada página del proyecto.
  */
 import { Link } from '@inertiajs/vue3';
-import { FileText, ListTodo, Settings } from '@lucide/vue';
+import { ClipboardList, FileText, ListTodo, Settings } from '@lucide/vue';
 import DocumentController from '@/actions/App/Http/Controllers/DocumentController';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
+import ProjectFormController from '@/actions/App/Http/Controllers/ProjectFormController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
 import { usePermissions } from '@/composables/usePermissions';
 
 defineProps<{
     projectId: number;
-    current: 'tasks' | 'documents' | 'settings';
+    current: 'tasks' | 'documents' | 'forms' | 'settings';
 }>();
 
 const { can } = usePermissions();
@@ -38,6 +39,13 @@ const inactive =
             :class="[linkClass, current === 'documents' ? active : inactive]"
         >
             <FileText class="size-4" /> Documentos
+        </Link>
+        <Link
+            v-if="can('forms.view')"
+            :href="ProjectFormController.index(projectId)"
+            :class="[linkClass, current === 'forms' ? active : inactive]"
+        >
+            <ClipboardList class="size-4" /> Formularios
         </Link>
         <Link
             v-if="can('projects.update')"
