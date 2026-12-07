@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Invitation;
+use App\Support\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -12,16 +13,17 @@ use Illuminate\Support\Facades\Config;
 /**
  * Correo de invitación a una empresa. Va en cola y solo después de que la
  * transacción que creó la invitación se confirme (afterCommit).
+ * Lleva un código y un botón a la página de aceptar SIN token en la URL.
  */
 class InvitationNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
     /**
-     * @param  Invitation  $invitation  invitación a la que pertenece el enlace.
-     * @param  string  $token  token en claro del enlace (no se guarda en la base de datos).
+     * @param  Invitation  $invitation  invitación a la que pertenece el código.
+     * @param  string  $code  código en claro (en la base de datos solo queda su hash).
      */
-    public function __construct(public Invitation $invitation, public string $token)
+    public function __construct(public Invitation $invitation, public string $code)
     {
         $this->afterCommit();
     }
@@ -36,35 +38,46 @@ class InvitationNotification extends Notification implements ShouldQueue
 
     /**
      * Qué hace (simple):
-     * - Arma el correo con el enlace para terminar el registro.
+     * - Arma el correo con el código de invitación y el botón a la página de aceptar.
      *
      * Paso a paso:
      * - Pone el nombre de la empresa en el asunto.
-     * - Agrega el botón con la ruta invitations.accept y el token.
-     * - Avisa cuántos días dura el enlace.
+     * - Muestra el código grande y el correo con el que se debe usar.
+     * - El botón lleva a invitations.accept (sin token; ahí se escribe correo + código).
+     * - Avisa cuántos días dura el código.
      *
      * Parámetros:
      * - $notifiable: destinatario (ruta "mail" con el correo invitado).
      *
      * Retorna:
-     * - MailMessage: el correo listo para enviar.
+     * - MailMessage: correo HTML + texto plano.
      *
      * Quién llama a este método y para qué:
      * - El sistema de notificaciones de Laravel al procesar la cola.
      *
      * A quién llama este método y para qué:
-     * - route(): arma el enlace absoluto.
+     * - route(): enlace absoluto a la página de aceptar.
+     * - BrandedMail::make(): plantilla de correos de Arena.
      */
     public function toMail(object $notifiable): MailMessage
     {
         $company = $this->invitation->company()->withoutGlobalScopes()->value('name');
+        $app = Config::string('app.name');
+        $days = Config::integer('arena.invitations.expire_days');
 
-        return (new MailMessage)
-            ->subject("Te invitaron a {$company} en ".config('app.name'))
-            ->greeting("Hola, {$this->invitation->full_name}")
-            ->line("Te invitaron a unirte a {$company} en ".config('app.name').'.')
-            ->action('Aceptar invitación', route('invitations.accept', $this->token))
-            ->line('El enlace vence en '.Config::integer('arena.invitations.expire_days').' días.')
-            ->line('Si no esperabas esta invitación, puedes ignorar este correo.');
+        return BrandedMail::make("Te invitaron a {$company} en {$app}", [
+            'preheader' => "Tu código de invitación a {$company}. Vence en {$days} días.",
+            'greeting' => "Hola, {$this->invitation->full_name}",
+            'intro' => [
+                "Te invitaron a unirte a {$company} en {$app}.",
+                "Entra a la página de invitaciones, escribe tu correo ({$this->invitation->email}) y este código:",
+            ],
+            'code' => $this->code,
+            'action' => ['text' => 'Ir a aceptar la invitación', 'url' => route('invitations.accept')],
+            'outro' => [
+                "El código vence en {$days} días.",
+                'Si no esperabas esta invitación, puedes ignorar este correo.',
+            ],
+        ]);
     }
 }

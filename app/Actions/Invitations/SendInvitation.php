@@ -14,12 +14,12 @@ class SendInvitation
 {
     /**
      * Qué hace (simple):
-     * - Guarda la invitación con un token nuevo y envía el correo. Si es un reenvío, el
-     *   enlace anterior deja de servir. Toca seguridad: genera el token del enlace.
+     * - Guarda la invitación con un código nuevo y envía el correo. Si es un reenvío, el
+     *   código anterior deja de servir. Toca seguridad: genera el código de acceso.
      *
      * Paso a paso:
      * - Abre una transacción.
-     * - Genera token nuevo y vencimiento (Invitation::issueToken) y guarda.
+     * - Genera código nuevo y vencimiento (Invitation::issueCode) y guarda.
      * - Si vienen teams, sincroniza el pivote invitation_has_team.
      * - Encola el correo; sale solo cuando la transacción se confirma.
      *
@@ -35,7 +35,7 @@ class SendInvitation
      * - InvitationController::resend(): mandar otro enlace.
      *
      * A quién llama este método y para qué:
-     * - Invitation::issueToken(): token y vencimiento.
+     * - Invitation::issueCode(): código y vencimiento.
      * - Invitation::syncPivot(): guarda teams con soft delete.
      * - Notification::route(): manda el correo a un correo que todavía no es usuario.
      *
@@ -44,7 +44,7 @@ class SendInvitation
     public function handle(Invitation $invitation, ?array $teamIds = null): Invitation
     {
         return DB::transaction(function () use ($invitation, $teamIds): Invitation {
-            $token = $invitation->issueToken();
+            $code = $invitation->issueCode();
             $invitation->save();
 
             if ($teamIds !== null) {
@@ -52,7 +52,7 @@ class SendInvitation
             }
 
             Notification::route('mail', $invitation->email)
-                ->notify(new InvitationNotification($invitation, $token));
+                ->notify(new InvitationNotification($invitation, $code));
 
             return $invitation;
         });

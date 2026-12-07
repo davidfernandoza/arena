@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Rules\SameCompany;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -23,6 +24,16 @@ use Illuminate\Validation\Rule;
 class InvitationRequest extends FormRequest
 {
     use AuthorizesCreateOrUpdate, ResolvesCompany;
+
+    /**
+     * El correo se guarda en minúsculas: al aceptar se busca por correo + código.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => Str::lower(trim($this->input('email')))]);
+        }
+    }
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>

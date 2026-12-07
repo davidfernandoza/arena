@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Files\ReplaceImage;
 use App\Actions\Projects\CreateProject;
 use App\Enums\AreaType;
 use App\Enums\NotificationEvent;
@@ -56,7 +57,7 @@ class ProjectController extends Controller
 
         $projects = Project::query()
             ->visibleTo($actor)
-            ->with(['teams:id,name', 'company:id,name'])
+            ->with(['teams:id,name,id_avatar_file', 'company:id,name'])
             ->withCount('tasks')
             ->search($request->string('search')->toString(), ['name'])
             ->latest('id')
@@ -71,7 +72,7 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function store(ProjectRequest $request, CreateProject $createProject): RedirectResponse
+    public function store(ProjectRequest $request, CreateProject $createProject, ReplaceImage $replaceImage): RedirectResponse
     {
         $project = $createProject->handle(
             $request->companyId(),
@@ -79,6 +80,9 @@ class ProjectController extends Controller
             array_map('intval', $request->validated('teams', [])),
             $request->copySource(),
         );
+
+        // Avatar opcional del proyecto.
+        $replaceImage->handle($project, 'id_avatar_file', $request->file('avatar'));
 
         // Desde el asistente de empresa nueva se queda en el asistente (paso 4).
         $user = $request->user();
@@ -114,7 +118,7 @@ class ProjectController extends Controller
     {
         Gate::authorize('view', $project);
 
-        $project->load(['teams:id,name', 'teams.leaders:id,full_name', 'areas.groups.outGroups:id']);
+        $project->load(['teams:id,name,id_avatar_file', 'teams.leaders:id,full_name', 'areas.groups.outGroups:id']);
 
         return Inertia::render('projects/Show', [
             'project' => new ProjectResource($project),
@@ -136,12 +140,15 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function update(ProjectRequest $request, Project $project): RedirectResponse
+    public function update(ProjectRequest $request, Project $project, ReplaceImage $replaceImage): RedirectResponse
     {
         DB::transaction(function () use ($request, $project): void {
             $project->update([...$request->safe()->only('name'), 'id_company' => $request->companyId()]);
             $project->syncPivot($project->teams(), $request->validated('teams', []));
         });
+
+        // Avatar: nuevo, quitado (remove_avatar) o sin cambios.
+        $replaceImage->handle($project, 'id_avatar_file', $request->file('avatar'), $request->boolean('remove_avatar'));
 
         return $this->backWithSuccess('Proyecto actualizado.');
     }

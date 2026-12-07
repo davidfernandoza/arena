@@ -28,6 +28,8 @@ class UserFactory extends Factory
         return [
             'id_company' => Company::factory(),
             'full_name' => fake()->name(),
+            'document_type' => 'cc',
+            'document_number' => fake()->unique()->numerify('##########'),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),

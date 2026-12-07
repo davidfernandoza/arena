@@ -103,10 +103,12 @@ class SelectOptions
      */
     public static function teams(): array
     {
-        return Team::query()->with('leaders:id,full_name')->orderBy('name')->get(['id', 'name', 'id_company'])
+        return Team::query()->with('leaders:id,full_name')->orderBy('name')->get(['id', 'name', 'id_company', 'id_avatar_file'])
             ->map(fn (Team $team): array => [
                 'value' => $team->id,
                 'label' => $team->name,
+                // Miniatura del team en selects múltiples y listas (EntityName).
+                'avatar' => $team->avatarUrl(),
                 'company_id' => $team->id_company,
                 'leader' => $team->leaders->first()?->full_name,
             ])

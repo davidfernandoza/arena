@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\NotificationEvent;
 use App\Enums\NotificationRecipient;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasAvatar;
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\Searchable;
 use App\Models\Concerns\SyncsSoftDeletePivots;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Config;
  * @property int $id
  * @property int $id_company
  * @property string $name
+ * @property int|null $id_avatar_file
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
@@ -34,7 +36,7 @@ use Illuminate\Support\Facades\Config;
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
-    use BelongsToCompany, HasFactory, RecordsActivity, Searchable, SoftDeletes, SyncsSoftDeletePivots;
+    use BelongsToCompany, HasAvatar, HasFactory, RecordsActivity, Searchable, SoftDeletes, SyncsSoftDeletePivots;
 
     /**
      * Qué hace (simple):

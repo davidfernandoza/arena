@@ -28,15 +28,17 @@ class ProfileController extends Controller
 
     /**
      * Qué hace (simple):
-     * - Guarda nombre, correo y foto de perfil de la persona.
+     * - Guarda nombre, documento (tipo + número), correo y foto de perfil de la persona.
      *
      * Paso a paso:
-     * - Llena nombre y correo (si cambia el correo, hay que verificarlo otra vez).
+     * - Llena nombre, documento y correo (si cambia el correo, hay que verificarlo otra vez).
      * - Guarda el usuario.
+     * - Si cambió el correo, envía el código de verificación al correo nuevo.
      * - ReplaceImage pone la foto nueva o la quita si se marcó "Quitar".
      *
      * Parámetros:
-     * - $request: full_name, email, avatar (imagen opcional), remove_avatar.
+     * - $request: full_name, document_type, document_number, email, avatar (imagen
+     *   opcional), remove_avatar.
      * - $replaceImage: acción que guarda la foto.
      *
      * Retorna:
@@ -47,16 +49,24 @@ class ProfileController extends Controller
      *
      * A quién llama este método y para qué:
      * - ReplaceImage::handle().
+     * - User::sendEmailVerificationNotification(): código al correo nuevo.
      */
     public function update(ProfileUpdateRequest $request, ReplaceImage $replaceImage): RedirectResponse
     {
         $request->user()->fill($request->safe()->except(['avatar', 'remove_avatar']));
 
-        if ($request->user()->isDirty('email')) {
+        $emailChanged = $request->user()->isDirty('email');
+
+        if ($emailChanged) {
             $request->user()->email_verified_at = null;
         }
 
         $request->user()->save();
+
+        // Correo nuevo: se envía de una vez el código para verificarlo.
+        if ($emailChanged) {
+            $request->user()->sendEmailVerificationNotification();
+        }
 
         $replaceImage->handle($request->user(), 'id_avatar_file', $request->file('avatar'), $request->boolean('remove_avatar'));
 

@@ -5,6 +5,7 @@
  */
 import { Crown } from '@lucide/vue';
 import { computed } from 'vue';
+import EntityName from '@/components/common/EntityName.vue';
 import type { SelectOption } from '@/types';
 
 const props = defineProps<{
@@ -27,7 +28,13 @@ const chosen = computed(() =>
             class="flex items-center gap-1 text-muted-foreground"
         >
             <Crown class="size-3" />
-            <span class="font-medium text-foreground">{{ team.label }}:</span>
+            <EntityName
+                kind="team"
+                :name="team.label"
+                :avatar="team.avatar"
+                size="size-4"
+                class="font-medium text-foreground"
+            />:
             {{ team.leader ?? 'sin líder' }}
         </li>
     </ul>

@@ -56,95 +56,160 @@ class Invitation extends Model
     }
 
     /**
+     * Letras y números que no se confunden al leerlos (sin 0/O, 1/I/L).
+     */
+    private const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+    /**
      * Qué hace (simple):
-     * - Crea un token nuevo para el enlace, guarda solo su hash y renueva el vencimiento.
-     *   Toca seguridad: el token en claro solo se devuelve aquí para ponerlo en el correo.
+     * - Crea un código nuevo de invitación, guarda solo su hash y renueva el vencimiento.
+     *   Toca seguridad: el código en claro solo se devuelve aquí para ponerlo en el correo.
+     *   (Reemplaza el enlace con token: el correo ya no lleva tokens en la URL.)
      *
      * Paso a paso:
-     * - Genera un texto aleatorio de 64 caracteres.
-     * - Guarda su hash SHA-256 en token_hash (el enlace anterior deja de servir).
+     * - Genera un código aleatorio de config('arena.invitations.code_length') caracteres.
+     * - Guarda su hash SHA-256 en token_hash (el código anterior deja de servir).
      * - Pone el vencimiento en hoy + config('arena.invitations.expire_days').
      *
      * Parámetros:
      * - Ninguno.
      *
      * Retorna:
-     * - string: token en claro para armar el enlace del correo (no se guarda en ningún lado).
+     * - string: código en claro para el correo (no se guarda en ningún lado).
      *
      * Quién llama a este método y para qué:
      * - SendInvitation::handle(): al crear o reenviar una invitación.
      *
      * A quién llama este método y para qué:
-     * - Str::random(): token impredecible.
-     * - hashToken(): calcula el hash que se guarda.
+     * - random_int(): azar criptográficamente seguro.
+     * - hashCode(): calcula el hash que se guarda.
      */
-    public function issueToken(): string
+    public function issueCode(): string
     {
-        $token = Str::random(64);
+        $alphabet = self::CODE_ALPHABET;
+        $code = '';
 
-        $this->token_hash = self::hashToken($token);
+        for ($i = 0; $i < Config::integer('arena.invitations.code_length'); $i++) {
+            $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+
+        $this->token_hash = self::hashCode($code);
         $this->expires_at = CarbonImmutable::now()->addDays(Config::integer('arena.invitations.expire_days'));
 
-        return $token;
+        return $code;
     }
 
     /**
      * Qué hace (simple):
-     * - Calcula el hash con el que se guarda y se busca un token de invitación.
+     * - Calcula el hash con el que se guarda y se busca un código de invitación.
      *
      * Paso a paso:
-     * - Aplica SHA-256 al token.
+     * - Normaliza el código: mayúsculas, sin espacios ni guiones (así se acepta "abcd-efgh").
+     * - Aplica SHA-256.
      *
      * Parámetros:
-     * - $token: token en claro que viene en el enlace.
+     * - $code: código en claro.
      *
      * Retorna:
      * - string: hash de 64 caracteres.
      *
      * Quién llama a este método y para qué:
-     * - issueToken(): guardar el hash.
-     * - findUsable(): buscar la invitación del enlace.
+     * - issueCode(): guardar el hash.
+     * - findUsable(): buscar la invitación del código.
      *
      * A quién llama este método y para qué:
      * - hash(): función de PHP.
      */
-    public static function hashToken(string $token): string
+    public static function hashCode(string $code): string
     {
-        return hash('sha256', $token);
+        return hash('sha256', Str::upper((string) preg_replace('/[\s-]+/', '', $code)));
     }
 
     /**
      * Qué hace (simple):
-     * - Busca la invitación de un enlace y la devuelve solo si todavía sirve.
+     * - Busca la invitación de un correo + código y la devuelve solo si todavía sirve.
      *   Toca seguridad: es la puerta para crear cuentas por invitación.
      *
      * Paso a paso:
-     * - Busca por el hash del token, sin el filtro de empresa (quien abre el enlace no
-     *   ha iniciado sesión). Las canceladas (soft delete) no aparecen.
-     * - Descarta si ya fue aceptada o venció.
+     * - Busca por correo y hash del código, sin el filtro de empresa (quien la abre no ha
+     *   iniciado sesión). Las canceladas (soft delete) no aparecen.
+     * - Revisa que siga sirviendo con usable().
+     *
+     * Parámetros:
+     * - $email: correo al que llegó la invitación.
+     * - $code: código del correo.
+     *
+     * Retorna:
+     * - Invitation|null: la invitación válida, o null si ya no sirve o no coincide.
+     *
+     * Quién llama a este método y para qué:
+     * - InvitationAcceptController::verify(): validar correo + código.
+     *
+     * A quién llama este método y para qué:
+     * - hashCode(): hash a buscar. usable(): reglas de vigencia.
+     */
+    public static function findUsable(string $email, string $code): ?self
+    {
+        return self::usable(self::query()
+            ->withoutGlobalScope(CompanyScope::class)
+            ->with(['company', 'role'])
+            ->where('email', Str::lower(trim($email)))
+            ->where('token_hash', self::hashCode($code))
+            ->first());
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Vuelve a buscar una invitación ya validada (guardada en la sesión) y revisa que
+     *   todavía sirva.
+     *
+     * Paso a paso:
+     * - Busca por id, sin el filtro de empresa.
+     * - Revisa que siga sirviendo con usable().
+     *
+     * Parámetros:
+     * - $id: id de la invitación que se validó con correo + código.
+     *
+     * Retorna:
+     * - Invitation|null: la invitación válida, o null.
+     *
+     * Quién llama a este método y para qué:
+     * - InvitationAcceptController::show() y AcceptInvitation::handle().
+     *
+     * A quién llama este método y para qué:
+     * - usable(): reglas de vigencia.
+     */
+    public static function findUsableById(int $id): ?self
+    {
+        return self::usable(self::query()
+            ->withoutGlobalScope(CompanyScope::class)
+            ->with(['company', 'role'])
+            ->find($id));
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve la invitación solo si todavía sirve.
+     *
+     * Paso a paso:
+     * - Descarta si no existe, ya fue aceptada o venció.
      * - Descarta si la empresa está desactivada o borrada.
      * - Descarta si el rol ya no existe o dejó de ser de compañía.
      *
      * Parámetros:
-     * - $token: token en claro del enlace.
+     * - $invitation: invitación encontrada (o null).
      *
      * Retorna:
-     * - Invitation|null: la invitación válida, o null si el enlace ya no sirve.
+     * - Invitation|null.
      *
      * Quién llama a este método y para qué:
-     * - InvitationAcceptController::show() y AcceptInvitation::handle(): validar el enlace.
+     * - findUsable() y findUsableById().
      *
      * A quién llama este método y para qué:
-     * - hashToken(): calcular el hash a buscar.
+     * - Ninguno.
      */
-    public static function findUsable(string $token): ?self
+    private static function usable(?self $invitation): ?self
     {
-        $invitation = self::query()
-            ->withoutGlobalScope(CompanyScope::class)
-            ->with(['company', 'role'])
-            ->where('token_hash', self::hashToken($token))
-            ->first();
-
         if ($invitation === null
             || $invitation->accepted_at !== null
             || $invitation->expires_at->isPast()

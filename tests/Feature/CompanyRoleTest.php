@@ -41,7 +41,7 @@ class CompanyRoleTest extends TestCase
 
         $this->actingAs($admin)->get(route('roles.index'))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('roles/Index')
-                ->where('roles.data', fn ($rows) => collect($rows)->pluck('name')->sort()->values()->all() === ['administrador', 'cliente', 'product manager', 'soporte'])
+                ->where('roles.data', fn ($rows) => collect($rows)->pluck('name')->sort()->values()->all() === ['administrador', 'cliente', 'product manager', 'soporte', 'usuario'])
                 ->where('roles.data', fn ($rows) => collect($rows)->firstWhere('name', 'administrador')['users_count'] === 1)
                 ->where('roles.data', fn ($rows) => collect($rows)->firstWhere('name', 'cliente')['can_update'] === false)
                 ->where('roles.data', fn ($rows) => collect($rows)->firstWhere('name', 'soporte')['can_update'] === true)
@@ -140,6 +140,8 @@ class CompanyRoleTest extends TestCase
             'email' => 'ana@example.com',
             'password' => 'password-segura',
             'password_confirmation' => 'password-segura',
+            'document_type' => 'cc',
+            'document_number' => '1000000002',
         ];
 
         $this->actingAs($admin)->post(route('users.store'), [...$payload, 'roles' => [$foreign->id]])->assertSessionHasErrors('roles.0');
@@ -167,6 +169,8 @@ class CompanyRoleTest extends TestCase
             'email' => 'eva@example.com',
             'password' => 'password-segura',
             'password_confirmation' => 'password-segura',
+            'document_type' => 'cc',
+            'document_number' => '1000000002',
             'roles' => [$cliente->id],
         ])->assertSessionHasNoErrors();
         $this->assertSame(['cliente'], User::where('email', 'eva@example.com')->sole()->getRoleNames()->all());

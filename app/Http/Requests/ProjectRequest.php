@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\ResolvesCompany;
 use App\Models\Project;
 use App\Models\Team;
 use App\Rules\SameCompany;
+use App\Support\FileRules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,6 +30,8 @@ class ProjectRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'teams' => ['array'],
             'teams.*' => ['integer', 'distinct', SameCompany::exists(Team::class, $this->companyId())],
+            // Avatar opcional del proyecto (ya viene recortado en cuadrado desde el navegador).
+            ...FileRules::image('avatar'),
             // Solo al crear (bloque U): proyecto visible para quien crea y de la misma empresa.
             'copy_from' => $this->route('project') instanceof Project
                 ? ['prohibited']
@@ -98,7 +101,7 @@ class ProjectRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['id_company' => 'empresa', 'name' => 'nombre', 'teams' => 'teams', 'teams.*' => 'team', 'copy_from' => 'proyecto a copiar'];
+        return ['id_company' => 'empresa', 'name' => 'nombre', 'teams' => 'teams', 'teams.*' => 'team', 'copy_from' => 'proyecto a copiar', 'avatar' => 'imagen del proyecto'];
     }
 
     protected function currentCompanyId(): ?int

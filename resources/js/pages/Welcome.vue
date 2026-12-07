@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import AppLogoMark from '@/components/AppLogoMark.vue';
+import AppWordmark from '@/components/AppWordmark.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard, login, register } from '@/routes';
 </script>
@@ -12,14 +13,12 @@ import { dashboard, login, register } from '@/routes';
         class="flex min-h-svh flex-col items-center justify-center bg-background p-6 text-foreground"
     >
         <main class="flex max-w-md flex-col items-center gap-6 text-center">
-            <div
-                class="flex size-14 items-center justify-center rounded-xl bg-primary text-primary-foreground"
-            >
-                <AppLogoIcon class="size-8 fill-current" />
-            </div>
+            <AppLogoMark class="size-14 rounded-xl" />
 
             <div class="space-y-2">
-                <h1 class="text-3xl font-semibold tracking-tight">Arena</h1>
+                <h1 class="text-5xl">
+                    <AppWordmark />
+                </h1>
                 <p class="text-muted-foreground">
                     Gestiona proyectos, tareas y sprints de tu equipo.
                 </p>

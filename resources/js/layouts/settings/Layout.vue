@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { Bell, Palette, ShieldCheck, UserRound } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -11,22 +12,27 @@ import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 
+// Cada opción con ícono, igual que el menú lateral (misma columna de texto en todos los menús).
 const sidebarNavItems: NavItem[] = [
     {
         title: 'Perfil',
         href: editProfile(),
+        icon: UserRound,
     },
     {
         title: 'Seguridad',
         href: editSecurity(),
+        icon: ShieldCheck,
     },
     {
         title: 'Apariencia',
         href: editAppearance(),
+        icon: Palette,
     },
     {
         title: 'Notificaciones',
         href: NotificationPreferenceController.edit(),
+        icon: Bell,
     },
 ];
 

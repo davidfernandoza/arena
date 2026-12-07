@@ -7,7 +7,8 @@ import type { SelectOption } from '@/types';
 
 withDefaults(
     defineProps<{
-        options: SelectOption[];
+        // Acepta opciones con value numérico (ids) o texto (enums como tipo de documento).
+        options: (Pick<SelectOption, 'label'> & { value: number | string })[];
         name?: string;
         id?: string;
         placeholder?: string;
@@ -15,7 +16,7 @@ withDefaults(
     { name: undefined, id: undefined, placeholder: 'Seleccionar...' },
 );
 
-const model = defineModel<number | null>({ default: null });
+const model = defineModel<number | string | null>({ default: null });
 </script>
 
 <template>

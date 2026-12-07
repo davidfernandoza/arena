@@ -3,6 +3,7 @@ import { Form, Head, usePage } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import DocumentFields from '@/components/common/DocumentFields.vue';
 import ImageCropField from '@/components/common/ImageCropField.vue';
 import DeleteUser from '@/components/DeleteUser.vue';
 import Heading from '@/components/Heading.vue';
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/profile';
-import { send } from '@/routes/verification';
+import { notice, send } from '@/routes/verification';
 
 defineOptions({
     layout: {
@@ -37,7 +38,7 @@ const user = computed(() => page.props.auth.user);
         <Heading
             variant="small"
             title="Perfil"
-            description="Actualiza tu foto, nombre y correo electrónico"
+            description="Actualiza tu foto, nombre, documento y correo electrónico"
         />
 
         <Form
@@ -70,6 +71,12 @@ const user = computed(() => page.props.auth.user);
                 <InputError class="mt-2" :message="errors.full_name" />
             </div>
 
+            <DocumentFields
+                :errors="errors"
+                :default-type="user.document_type"
+                :default-number="user.document_number"
+            />
+
             <div class="grid gap-2">
                 <Label for="email">Correo electrónico</Label>
                 <Input
@@ -93,7 +100,7 @@ const user = computed(() => page.props.auth.user);
                         as="button"
                         class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
                     >
-                        Haz clic aquí para reenviar el correo de verificación.
+                        Haz clic aquí para enviarte un código de verificación.
                     </Link>
                 </p>
 
@@ -101,8 +108,10 @@ const user = computed(() => page.props.auth.user);
                     v-if="page.props.status === 'verification-link-sent'"
                     class="mt-2 text-sm font-medium text-green-600"
                 >
-                    Se envió un nuevo enlace de verificación a tu correo
-                    electrónico.
+                    Te enviamos un código a tu correo.
+                    <Link :href="notice()" class="underline underline-offset-4">
+                        Escríbelo aquí para verificarlo.
+                    </Link>
                 </div>
             </div>
 

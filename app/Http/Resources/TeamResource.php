@@ -19,6 +19,7 @@ class TeamResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'avatar' => $this->avatarUrl(),
             'id_company' => $this->id_company,
             'company' => new CompanyResource($this->whenLoaded('company')),
             'users' => $this->whenLoaded('users', fn () => $this->users->map->only(['id', 'full_name'])),

@@ -29,6 +29,8 @@ class ProfileUpdateTest extends TestCase
             ->actingAs($user)
             ->patch(route('profile.update'), [
                 'full_name' => 'Test User',
+                'document_type' => 'cc',
+                'document_number' => $user->document_number,
                 'email' => 'test@example.com',
             ]);
 
@@ -51,6 +53,8 @@ class ProfileUpdateTest extends TestCase
             ->actingAs($user)
             ->patch(route('profile.update'), [
                 'full_name' => 'Test User',
+                'document_type' => 'cc',
+                'document_number' => $user->document_number,
                 'email' => 'Test@Example.com',
             ])
             ->assertSessionHasNoErrors();
@@ -78,6 +82,8 @@ class ProfileUpdateTest extends TestCase
             ->from(route('profile.edit'))
             ->patch(route('profile.update'), [
                 'full_name' => 'Test User',
+                'document_type' => 'cc',
+                'document_number' => $user->document_number,
                 'email' => 'Taken@Example.com',
             ]);
 
@@ -94,6 +100,8 @@ class ProfileUpdateTest extends TestCase
             ->actingAs($user)
             ->patch(route('profile.update'), [
                 'full_name' => 'Test User',
+                'document_type' => 'cc',
+                'document_number' => $user->document_number,
                 'email' => $user->email,
             ]);
 

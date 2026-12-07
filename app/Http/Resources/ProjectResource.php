@@ -20,12 +20,12 @@ class ProjectResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'avatar' => $this->avatarUrl(),
             'id_company' => $this->id_company,
             'company' => new CompanyResource($this->whenLoaded('company')),
             // Cada team con su líder si se cargó (bloque T: los líderes del proyecto son los de sus teams).
             'teams' => $this->whenLoaded('teams', fn () => $this->teams->map(fn (Team $team): array => [
-                'id' => $team->id,
-                'name' => $team->name,
+                ...$team->toAvatarRef(),
                 'leader' => $team->relationLoaded('leaders') ? $team->leaders->first()?->full_name : null,
             ])),
             'tasks_count' => $this->whenCounted('tasks'),

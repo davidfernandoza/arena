@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Registro público: crea la cuenta y una empresa nueva (con nombre temporal).
- * Después se verifica el correo y el asistente pide el nombre real de la empresa.
+ * Registro público, paso 1 de 3: solo correo y contraseña.
+ * 2) Se verifica el correo con un código. 3) El asistente pide tus datos (nombre,
+ * documento y foto) y luego los de la empresa.
  */
 import { Form, Head } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
@@ -18,7 +19,7 @@ defineOptions({
     layout: {
         title: 'Crea tu cuenta',
         description:
-            'Registra tu empresa en Arena. Después te pediremos sus datos.',
+            'Empieza con tu correo y una contraseña. Luego verificamos tu correo y te pedimos el resto.',
     },
 });
 
@@ -38,25 +39,13 @@ defineProps<{
     >
         <div class="grid gap-6">
             <div class="grid gap-2">
-                <Label for="full_name">Nombre completo</Label>
-                <Input
-                    id="full_name"
-                    name="full_name"
-                    required
-                    v-focus
-                    autocomplete="name"
-                    placeholder="Tu nombre"
-                />
-                <InputError :message="errors.full_name" />
-            </div>
-
-            <div class="grid gap-2">
                 <Label for="email">Correo electrónico</Label>
                 <Input
                     id="email"
                     type="email"
                     name="email"
                     required
+                    v-focus
                     autocomplete="email"
                     placeholder="correo@ejemplo.com"
                 />

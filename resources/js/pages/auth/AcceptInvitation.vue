@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
- * Página del enlace de invitación: la persona solo elige su contraseña.
- * Nombre, correo y empresa vienen de la invitación (no se editan).
- * Si el enlace ya no sirve (vencido, usado, cancelado o empresa desactivada) lo avisa.
+ * Aceptar invitación en dos pasos, sin tokens en la URL:
+ * 1) Correo + código que llegó por email (si no hay invitación validada en la sesión).
+ * 2) Documento, foto y contraseña. Nombre, correo y empresa vienen de la invitación.
  */
 import { Form, Head } from '@inertiajs/vue3';
 import InvitationAcceptController from '@/actions/App/Http/Controllers/InvitationAcceptController';
+import DocumentFields from '@/components/common/DocumentFields.vue';
 import ImageCropField from '@/components/common/ImageCropField.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
@@ -24,7 +25,7 @@ defineOptions({
 });
 
 defineProps<{
-    token: string;
+    codeLength: number;
     invitation: { full_name: string; email: string; company: string } | null;
     passwordRules: string;
 }>();
@@ -33,26 +34,74 @@ defineProps<{
 <template>
     <Head title="Aceptar invitación" />
 
-    <div v-if="!invitation" class="flex flex-col gap-4 text-center">
-        <p class="text-sm">
-            Este enlace ya no es válido. Puede que haya vencido, que ya se haya
-            usado o que la invitación se haya cancelado.
+    <Form
+        v-if="!invitation"
+        v-bind="InvitationAcceptController.verify.form()"
+        class="flex flex-col gap-6"
+        v-slot="{ errors, processing }"
+    >
+        <p class="text-center text-sm text-muted-foreground">
+            Escribe tu correo y el código que llegó en el correo de invitación.
         </p>
-        <p class="text-sm text-muted-foreground">
-            Pide a quien te invitó que te envíe una nueva.
+
+        <div class="grid gap-2">
+            <Label for="invite_email">Correo electrónico</Label>
+            <Input
+                id="invite_email"
+                type="email"
+                name="email"
+                required
+                v-focus
+                autocomplete="email"
+                placeholder="correo@ejemplo.com"
+            />
+            <InputError :message="errors.email" />
+        </div>
+
+        <div class="grid gap-2">
+            <Label for="invite_code">Código de invitación</Label>
+            <Input
+                id="invite_code"
+                name="code"
+                required
+                :maxlength="codeLength + 2"
+                autocomplete="one-time-code"
+                autocapitalize="characters"
+                spellcheck="false"
+                class="text-center font-mono text-lg tracking-[0.3em] uppercase"
+                placeholder="ABCD2345"
+            />
+            <InputError :message="errors.code" />
+        </div>
+
+        <Button type="submit" class="w-full" :disabled="processing">
+            <Spinner v-if="processing" />
+            Continuar
+        </Button>
+
+        <p class="text-center text-sm text-muted-foreground">
+            ¿Ya tienes cuenta?
+            <TextLink :href="login()">Inicia sesión</TextLink>
         </p>
-        <TextLink :href="login()" class="text-sm">Ir a iniciar sesión</TextLink>
-    </div>
+    </Form>
 
     <Form
         v-else
-        v-bind="InvitationAcceptController.store.form(token)"
+        v-bind="InvitationAcceptController.store.form()"
         :reset-on-success="['password', 'password_confirmation']"
         v-slot="{ errors, processing }"
         class="flex flex-col gap-6"
     >
         <p class="text-center text-sm">
             Te invitaron a <strong>{{ invitation.company }}</strong>.
+            <TextLink
+                :href="
+                    InvitationAcceptController.show({ query: { cambiar: 1 } })
+                "
+                class="ml-1"
+            >
+                Usar otro código
+            </TextLink>
         </p>
 
         <div class="grid gap-6">
@@ -75,6 +124,8 @@ defineProps<{
                     readonly
                 />
             </div>
+
+            <DocumentFields :errors="errors" />
 
             <div class="grid gap-2">
                 <Label>Foto de perfil (opcional)</Label>

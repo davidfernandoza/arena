@@ -6,7 +6,7 @@
 import { Head } from '@inertiajs/vue3';
 import { useClipboard } from '@vueuse/core';
 import { computed } from 'vue';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import AppLogoMark from '@/components/AppLogoMark.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 
@@ -51,7 +51,7 @@ const { copy, copied } = useClipboard({ legacy: true });
     <main
         class="flex min-h-screen flex-col items-center justify-center gap-4 bg-muted/40 p-6 text-center"
     >
-        <AppLogoIcon class="size-10 fill-current text-muted-foreground" />
+        <AppLogoMark class="size-12 rounded-lg" />
         <p class="text-sm font-semibold text-muted-foreground">
             Error {{ status }}
         </p>

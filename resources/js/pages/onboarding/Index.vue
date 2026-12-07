@@ -1,17 +1,20 @@
 <script setup lang="ts">
 /**
- * Asistente de empresa nueva (solo para quien la registró):
- * 1) nombre de la empresa, 2) teams, 3) invitar usuarios, 4) proyectos.
- * Los pasos 2 a 4 se pueden dejar vacíos y hacer después desde el menú.
+ * Asistente de empresa nueva (solo para quien la registró). Pasos (los manda el backend):
+ * profile (tus datos: nombre, documento y foto), company (nombre y logo), teams,
+ * users (invitar) y projects. Teams, usuarios y proyectos se pueden dejar vacíos.
  * Página sin menú lateral: hasta terminar, el sistema siempre trae aquí.
  */
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { Check, LogOut } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import OnboardingController from '@/actions/App/Http/Controllers/OnboardingController';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import TeamController from '@/actions/App/Http/Controllers/TeamController';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import EntityName from '@/components/common/EntityName.vue';
+import AppLogoMark from '@/components/AppLogoMark.vue';
+import AppWordmark from '@/components/AppWordmark.vue';
+import DocumentFields from '@/components/common/DocumentFields.vue';
 import ImageCropField from '@/components/common/ImageCropField.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import InputError from '@/components/InputError.vue';
@@ -21,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { logout } from '@/routes';
-import type { InvitationRow, SelectOption } from '@/types';
+import type { AvatarRef, InvitationRow, SelectOption } from '@/types';
 
 const props = defineProps<{
     company: {
@@ -30,17 +33,29 @@ const props = defineProps<{
         logo: string | null;
         reached_step: number;
     };
+    profile: {
+        full_name: string | null;
+        document_type: string | null;
+        document_number: string | null;
+        avatar: string | null;
+    };
     steps: { key: string; label: string }[];
     step: number;
-    teams: { id: number; name: string; users_count: number }[];
+    teams: (AvatarRef & { users_count: number })[];
     invitations: InvitationRow[];
-    projects: { id: number; name: string }[];
+    projects: AvatarRef[];
     roleOptions: SelectOption[];
     teamOptions: SelectOption[];
 }>();
 
 const projectTeams = ref<number[]>([]);
 const isLast = (): boolean => props.step === props.steps.length;
+// Nombre del paso actual: las plantillas se eligen por nombre, no por número.
+const current = computed(() => props.steps[props.step - 1]?.key);
+// "profile" y "company" se avanzan guardando su formulario (sin Atrás/Siguiente).
+const hasNav = computed(
+    () => !['profile', 'company'].includes(current.value ?? ''),
+);
 </script>
 
 <template>
@@ -51,8 +66,8 @@ const isLast = (): boolean => props.step === props.steps.length;
             class="flex items-center justify-between border-b bg-background px-4 py-3"
         >
             <div class="flex items-center gap-2 font-medium">
-                <AppLogoIcon class="size-6 fill-current" />
-                Arena
+                <AppLogoMark class="size-7" />
+                <AppWordmark class="text-lg" />
             </div>
             <Button variant="ghost" size="sm" as-child>
                 <Link :href="logout()" as="button">
@@ -101,8 +116,55 @@ const isLast = (): boolean => props.step === props.steps.length;
             <section
                 class="flex flex-col gap-4 rounded-xl border bg-background p-6"
             >
-                <!-- Paso 1: empresa -->
-                <template v-if="step === 1">
+                <!-- Paso: tus datos (nombre, documento y foto) -->
+                <template v-if="current === 'profile'">
+                    <div>
+                        <h2 class="font-medium">Cuéntanos de ti</h2>
+                        <p class="text-sm text-muted-foreground">
+                            Así te verá tu equipo en Arena.
+                        </p>
+                    </div>
+                    <Form
+                        v-bind="OnboardingController.updateProfile.form()"
+                        class="flex flex-col gap-4"
+                        v-slot="{ errors, processing }"
+                    >
+                        <div class="grid gap-2">
+                            <Label>Foto de perfil (opcional)</Label>
+                            <ImageCropField
+                                :key="profile.avatar ?? 'sin-foto'"
+                                name="avatar"
+                                :current="profile.avatar"
+                                :fallback="profile.full_name ?? ''"
+                            />
+                            <InputError :message="errors.avatar" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="full_name">Nombre completo</Label>
+                            <Input
+                                id="full_name"
+                                name="full_name"
+                                :default-value="profile.full_name ?? undefined"
+                                required
+                                v-focus
+                                autocomplete="name"
+                                placeholder="Tu nombre"
+                            />
+                            <InputError :message="errors.full_name" />
+                        </div>
+                        <DocumentFields
+                            :errors="errors"
+                            :default-type="profile.document_type"
+                            :default-number="profile.document_number"
+                        />
+                        <Button type="submit" :disabled="processing"
+                            >Guardar y seguir</Button
+                        >
+                    </Form>
+                </template>
+
+                <!-- Paso: empresa -->
+                <template v-else-if="current === 'company'">
                     <div>
                         <h2 class="font-medium">¿Cómo se llama tu empresa?</h2>
                         <p class="text-sm text-muted-foreground">
@@ -115,17 +177,6 @@ const isLast = (): boolean => props.step === props.steps.length;
                         v-slot="{ errors, processing }"
                     >
                         <div class="grid gap-2">
-                            <Label for="name">Nombre de la empresa</Label>
-                            <Input
-                                id="name"
-                                name="name"
-                                :default-value="company.name"
-                                required
-                                v-focus
-                            />
-                            <InputError :message="errors.name" />
-                        </div>
-                        <div class="grid gap-2">
                             <Label>Logo (opcional)</Label>
                             <ImageCropField
                                 :key="company.logo ?? 'sin-logo'"
@@ -136,14 +187,25 @@ const isLast = (): boolean => props.step === props.steps.length;
                             />
                             <InputError :message="errors.logo" />
                         </div>
+                        <div class="grid gap-2">
+                            <Label for="name">Nombre de la empresa</Label>
+                            <Input
+                                id="name"
+                                name="name"
+                                :default-value="company.name"
+                                required
+                                v-focus
+                            />
+                            <InputError :message="errors.name" />
+                        </div>
                         <Button type="submit" :disabled="processing"
                             >Guardar y seguir</Button
                         >
                     </Form>
                 </template>
 
-                <!-- Paso 2: teams -->
-                <template v-else-if="step === 2">
+                <!-- Paso: teams -->
+                <template v-else-if="current === 'teams'">
                     <div>
                         <h2 class="font-medium">Crea tus teams</h2>
                         <p class="text-sm text-muted-foreground">
@@ -174,9 +236,13 @@ const isLast = (): boolean => props.step === props.steps.length;
                         <li
                             v-for="team in teams"
                             :key="team.id"
-                            class="flex justify-between p-3 text-sm"
+                            class="flex items-center justify-between p-3 text-sm"
                         >
-                            {{ team.name }}
+                            <EntityName
+                                kind="team"
+                                :name="team.name"
+                                :avatar="team.avatar"
+                            />
                             <span class="text-muted-foreground"
                                 >{{ team.users_count }} miembros</span
                             >
@@ -184,8 +250,8 @@ const isLast = (): boolean => props.step === props.steps.length;
                     </ul>
                 </template>
 
-                <!-- Paso 3: usuarios -->
-                <template v-else-if="step === 3">
+                <!-- Paso: usuarios -->
+                <template v-else-if="current === 'users'">
                     <div>
                         <h2 class="font-medium">Invita a tu equipo</h2>
                         <p class="text-sm text-muted-foreground">
@@ -200,7 +266,7 @@ const isLast = (): boolean => props.step === props.steps.length;
                     <InvitationList :invitations="invitations" />
                 </template>
 
-                <!-- Paso 4: proyectos -->
+                <!-- Paso: proyectos -->
                 <template v-else>
                     <div>
                         <h2 class="font-medium">Crea tus proyectos</h2>
@@ -229,6 +295,7 @@ const isLast = (): boolean => props.step === props.steps.length;
                                 v-model="projectTeams"
                                 name="teams"
                                 :options="teamOptions"
+                                avatar-kind="team"
                                 placeholder="Elegir teams"
                             />
                             <InputError
@@ -248,13 +315,17 @@ const isLast = (): boolean => props.step === props.steps.length;
                             :key="project.id"
                             class="p-3 text-sm"
                         >
-                            {{ project.name }}
+                            <EntityName
+                                kind="project"
+                                :name="project.name"
+                                :avatar="project.avatar"
+                            />
                         </li>
                     </ul>
                 </template>
             </section>
 
-            <div v-if="step > 1" class="flex justify-between">
+            <div v-if="hasNav" class="flex justify-between">
                 <Button variant="outline" as-child>
                     <Link
                         :href="

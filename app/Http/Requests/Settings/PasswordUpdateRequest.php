@@ -19,7 +19,8 @@ class PasswordUpdateRequest extends FormRequest
     {
         return [
             'current_password' => $this->currentPasswordRules(),
-            'password' => $this->passwordRules(),
+            // La nueva contraseña no puede ser el documento (si no, el aviso obligatorio no se quita).
+            'password' => $this->passwordRules($this->user()->document_number),
         ];
     }
 }

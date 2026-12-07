@@ -23,6 +23,7 @@ import CompanyAreaController from '@/actions/App/Http/Controllers/CompanyAreaCon
 import CompanyDocumentController from '@/actions/App/Http/Controllers/CompanyDocumentController';
 import CompanyFolderController from '@/actions/App/Http/Controllers/CompanyFolderController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import EntityName from '@/components/common/EntityName.vue';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import DataTable from '@/components/common/DataTable.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
@@ -38,11 +39,15 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { usePermissions } from '@/composables/usePermissions';
 import { useUrlQuery } from '@/composables/useUrlQuery';
-import type { AreaRow, DocumentRow, Paginated, SelectOption } from '@/types';
+import type {
+    AreaRow,
+    AvatarRef,
+    DocumentRow,
+    Paginated,
+    SelectOption,
+} from '@/types';
 
-type ProjectDocs = {
-    id: number;
-    name: string;
+type ProjectDocs = AvatarRef & {
     company_id: number;
     folders: { id: number; name: string }[];
 };
@@ -214,145 +219,156 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
                     Todos los documentos
                 </button>
 
-                <section class="flex flex-col gap-1">
-                    <div class="flex items-center justify-between px-2">
-                        <span
-                            class="text-xs font-semibold text-muted-foreground uppercase"
-                            >De la empresa</span
-                        >
-                        <button
-                            v-if="canManage"
-                            type="button"
-                            class="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                            aria-label="Nueva área de documentos"
-                            title="Nueva área de documentos"
-                            @click="openArea(null)"
-                        >
-                            <Plus class="size-4" />
-                        </button>
-                    </div>
-                    <p
-                        v-if="!areas.length"
-                        class="px-2 text-xs text-muted-foreground"
-                    >
-                        No hay áreas de la empresa que puedas ver.
-                    </p>
-                    <div
-                        v-for="area in areas"
-                        :key="area.id"
-                        class="flex flex-col gap-0.5"
-                    >
-                        <div
-                            class="group/area flex items-center gap-1 px-2 pt-1"
-                        >
-                            <Globe
-                                v-if="area.is_company_wide"
-                                class="size-3.5 text-muted-foreground"
-                                aria-label="Visible para toda la empresa"
-                            />
-                            <Lock
-                                v-else
-                                class="size-3.5 text-muted-foreground"
-                                aria-label="Solo teams y personas asignados"
-                            />
-                            <span class="flex-1 truncate font-medium">{{
-                                area.name
-                            }}</span>
+                <!-- Jerarquía: secciones indentadas bajo "Todos los documentos" y sus
+                     elementos indentados bajo cada sección (regla de menús en AGENTS.md). -->
+                <div class="ml-3 flex flex-col gap-3 border-l pl-2">
+                    <section class="flex flex-col gap-1">
+                        <div class="flex items-center justify-between px-2">
+                            <span
+                                class="text-xs font-semibold text-muted-foreground uppercase"
+                                >De la empresa</span
+                            >
                             <button
                                 v-if="canManage"
                                 type="button"
-                                class="rounded p-0.5 text-muted-foreground hover:text-foreground"
-                                :aria-label="`Editar ${area.name}`"
-                                @click="openArea(area)"
+                                class="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                aria-label="Nueva área de documentos"
+                                title="Nueva área de documentos"
+                                @click="openArea(null)"
                             >
-                                <Pencil class="size-3.5" />
+                                <Plus class="size-4" />
                             </button>
                         </div>
-                        <button
-                            v-for="group in area.groups"
-                            :key="group.id"
-                            type="button"
-                            :class="[
-                                navButton,
-                                'pl-6',
-                                {
-                                    'bg-muted font-medium':
-                                        selectedFolder === group.id,
-                                },
-                            ]"
-                            @click="visitFolder(group.id, null)"
+                        <p
+                            v-if="!areas.length"
+                            class="ml-3 px-2 text-xs text-muted-foreground"
                         >
-                            {{ group.name }}
-                        </button>
-                        <Form
-                            v-if="can('groups.create')"
-                            v-bind="CompanyFolderController.store.form(area.id)"
-                            class="flex gap-1 pl-6"
-                            reset-on-success
-                            v-slot="{ errors, processing }"
+                            No hay áreas de la empresa que puedas ver.
+                        </p>
+                        <div
+                            v-for="area in areas"
+                            :key="area.id"
+                            class="ml-3 flex flex-col gap-0.5"
                         >
-                            <Input
-                                name="name"
-                                placeholder="Nueva carpeta"
-                                class="h-7 text-xs"
-                                :aria-label="`Nueva carpeta en ${area.name}`"
-                                required
-                            />
-                            <Button
-                                type="submit"
-                                size="icon"
-                                variant="ghost"
-                                class="size-7"
-                                :disabled="processing"
-                                aria-label="Crear carpeta"
+                            <div
+                                class="group/area flex items-center gap-1 px-2 pt-1"
                             >
-                                <FolderPlus class="size-3.5" />
-                            </Button>
-                            <InputError :message="errors.name" />
-                        </Form>
-                    </div>
-                </section>
-
-                <section v-if="projects.length" class="flex flex-col gap-1">
-                    <span
-                        class="px-2 text-xs font-semibold text-muted-foreground uppercase"
-                        >Proyectos</span
-                    >
-                    <template v-for="project in projects" :key="project.id">
-                        <button
-                            type="button"
-                            :class="[
-                                navButton,
-                                {
-                                    'bg-muted font-medium':
-                                        selectedProject === project.id &&
-                                        !selectedFolder,
-                                },
-                            ]"
-                            @click="visitFolder(null, project.id)"
-                        >
-                            {{ project.name }}
-                        </button>
-                        <template v-if="selectedProject === project.id">
+                                <Globe
+                                    v-if="area.is_company_wide"
+                                    class="size-3.5 text-muted-foreground"
+                                    aria-label="Visible para toda la empresa"
+                                />
+                                <Lock
+                                    v-else
+                                    class="size-3.5 text-muted-foreground"
+                                    aria-label="Solo teams y personas asignados"
+                                />
+                                <span class="flex-1 truncate font-medium">{{
+                                    area.name
+                                }}</span>
+                                <button
+                                    v-if="canManage"
+                                    type="button"
+                                    class="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                                    :aria-label="`Editar ${area.name}`"
+                                    @click="openArea(area)"
+                                >
+                                    <Pencil class="size-3.5" />
+                                </button>
+                            </div>
                             <button
-                                v-for="folder in project.folders"
-                                :key="folder.id"
+                                v-for="group in area.groups"
+                                :key="group.id"
                                 type="button"
                                 :class="[
                                     navButton,
                                     'pl-6',
                                     {
                                         'bg-muted font-medium':
-                                            selectedFolder === folder.id,
+                                            selectedFolder === group.id,
                                     },
                                 ]"
-                                @click="visitFolder(folder.id, project.id)"
+                                @click="visitFolder(group.id, null)"
                             >
-                                {{ folder.name }}
+                                {{ group.name }}
                             </button>
+                            <Form
+                                v-if="can('groups.create')"
+                                v-bind="
+                                    CompanyFolderController.store.form(area.id)
+                                "
+                                class="flex gap-1 pl-6"
+                                reset-on-success
+                                v-slot="{ errors, processing }"
+                            >
+                                <Input
+                                    name="name"
+                                    placeholder="Nueva carpeta"
+                                    class="h-7 text-xs"
+                                    :aria-label="`Nueva carpeta en ${area.name}`"
+                                    required
+                                />
+                                <Button
+                                    type="submit"
+                                    size="icon"
+                                    variant="ghost"
+                                    class="size-7"
+                                    :disabled="processing"
+                                    aria-label="Crear carpeta"
+                                >
+                                    <FolderPlus class="size-3.5" />
+                                </Button>
+                                <InputError :message="errors.name" />
+                            </Form>
+                        </div>
+                    </section>
+
+                    <section v-if="projects.length" class="flex flex-col gap-1">
+                        <span
+                            class="px-2 text-xs font-semibold text-muted-foreground uppercase"
+                            >Proyectos</span
+                        >
+                        <template v-for="project in projects" :key="project.id">
+                            <button
+                                type="button"
+                                :class="[
+                                    navButton,
+                                    'ml-3',
+                                    {
+                                        'bg-muted font-medium':
+                                            selectedProject === project.id &&
+                                            !selectedFolder,
+                                    },
+                                ]"
+                                @click="visitFolder(null, project.id)"
+                            >
+                                <EntityName
+                                    kind="project"
+                                    :name="project.name"
+                                    :avatar="project.avatar"
+                                />
+                            </button>
+                            <template v-if="selectedProject === project.id">
+                                <button
+                                    v-for="folder in project.folders"
+                                    :key="folder.id"
+                                    type="button"
+                                    :class="[
+                                        navButton,
+                                        'ml-3 pl-6',
+                                        {
+                                            'bg-muted font-medium':
+                                                selectedFolder === folder.id,
+                                        },
+                                    ]"
+                                    @click="visitFolder(folder.id, project.id)"
+                                >
+                                    {{ folder.name }}
+                                </button>
+                            </template>
                         </template>
-                    </template>
-                </section>
+                    </section>
+                </div>
             </aside>
 
             <main class="flex min-w-0 flex-1 flex-col gap-4">
@@ -504,6 +520,7 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
                     v-model="areaTeams"
                     name="teams"
                     :options="byCompany(teamOptions)"
+                    avatar-kind="team"
                     placeholder="Elegir teams"
                 />
                 <InputError :message="errors['teams.0']" />

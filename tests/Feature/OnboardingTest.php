@@ -52,19 +52,43 @@ class OnboardingTest extends TestCase
     {
         $owner = $this->owner();
 
+        // "Tus datos" y "Empresa" no se pueden saltar.
         $this->actingAs($owner)->post(route('onboarding.next'), ['step' => 1])->assertForbidden();
 
+        $this->actingAs($owner)->put(route('onboarding.profile'), [
+            'full_name' => 'Ana Pérez',
+            'document_type' => 'cc',
+            'document_number' => '52123456',
+        ])->assertRedirect(route('onboarding.show', ['step' => 2]));
+        $this->assertSame(['Ana Pérez', '52123456'], [$owner->fresh()->full_name, $owner->fresh()->document_number]);
+
+        $this->actingAs($owner)->post(route('onboarding.next'), ['step' => 2])->assertForbidden();
+
         $this->actingAs($owner)->put(route('onboarding.company'), ['name' => 'Acme'])
-            ->assertRedirect(route('onboarding.show', ['step' => 2]));
+            ->assertRedirect(route('onboarding.show', ['step' => 3]));
         $this->assertSame('Acme', $owner->company->fresh()->name);
 
         $this->actingAs($owner)->post(route('onboarding.finish'))->assertForbidden();
-        $this->actingAs($owner)->post(route('onboarding.next'), ['step' => 2]);
         $this->actingAs($owner)->post(route('onboarding.next'), ['step' => 3]);
+        $this->actingAs($owner)->post(route('onboarding.next'), ['step' => 4]);
         $this->actingAs($owner)->post(route('onboarding.finish'))->assertRedirect(route('dashboard'));
 
         $this->assertNotNull($owner->company->fresh()->onboarded_at);
         $this->actingAs($owner)->get(route('dashboard'))->assertOk();
+    }
+
+    public function test_profile_step_requires_name_and_unique_document(): void
+    {
+        $owner = $this->owner();
+        $other = User::factory()->create();
+
+        $this->actingAs($owner)->put(route('onboarding.profile'), [
+            'full_name' => '',
+            'document_type' => 'cc',
+            'document_number' => $other->document_number,
+        ])->assertSessionHasErrors(['full_name', 'document_number']);
+
+        $this->assertSame(1, $owner->company->fresh()->onboarding_step);
     }
 
     public function test_user_of_inactive_company_cannot_enter(): void

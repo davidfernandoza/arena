@@ -18,14 +18,14 @@ use Tests\Concerns\CreatesUsersWithRoles;
 use Tests\TestCase;
 
 /**
- * Invitaciones: la cuenta se crea al aceptar, solo con enlaces válidos.
+ * Invitaciones: la cuenta se crea al aceptar, solo con correo + código válidos.
  */
 class InvitationTest extends TestCase
 {
     use CreatesUsersWithRoles, RefreshDatabase;
 
     /**
-     * Invita y devuelve el token en claro que viajó en el correo.
+     * Invita y devuelve el código en claro que viajó en el correo.
      *
      * @param  array<string, mixed>  $data
      */
@@ -40,29 +40,48 @@ class InvitationTest extends TestCase
             ...$data,
         ])->assertSessionHasNoErrors();
 
-        $token = null;
-        Notification::assertSentTo(new AnonymousNotifiable, InvitationNotification::class, function (InvitationNotification $notification) use (&$token): bool {
-            $token = $notification->token;
+        $code = null;
+        Notification::assertSentTo(new AnonymousNotifiable, InvitationNotification::class, function (InvitationNotification $notification) use (&$code): bool {
+            $code = $notification->code;
 
             return true;
         });
         auth()->logout();
 
-        return (string) $token;
+        return (string) $code;
+    }
+
+    /**
+     * Datos del paso 2 (crear la cuenta).
+     *
+     * @return array<string, mixed>
+     */
+    private function account(array $overrides = []): array
+    {
+        return [
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'document_type' => 'cc',
+            'document_number' => '1000000003',
+            ...$overrides,
+        ];
     }
 
     public function test_valid_invitation_creates_verified_user_with_role_and_teams(): void
     {
         $admin = $this->companyAdmin();
         $team = Team::factory()->create(['id_company' => $admin->id_company]);
-        $token = $this->invite($admin, ['teams' => [$team->id]]);
+        $code = $this->invite($admin, ['teams' => [$team->id]]);
 
-        $this->assertSame(64, strlen($token));
-        $this->assertNotSame($token, Invitation::sole()->token_hash);
+        $this->assertSame(Config::integer('arena.invitations.code_length'), strlen($code));
+        $this->assertNotSame($code, Invitation::sole()->token_hash);
 
-        $this->get(route('invitations.accept', $token))->assertOk();
-        $this->post(route('invitations.accept.store', $token), ['password' => 'password', 'password_confirmation' => 'password'])
-            ->assertRedirect(route('dashboard'));
+        $this->get(route('invitations.accept'))->assertOk();
+        // El código se acepta en minúsculas y con espacios; el correo sin importar mayúsculas.
+        $this->post(route('invitations.accept.verify'), ['email' => 'LUIS@example.com', 'code' => ' '.strtolower($code)])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('invitations.accept'));
+        $this->post(route('invitations.accept.store'), $this->account())->assertRedirect(route('dashboard'));
 
         $user = User::query()->where('email', 'luis@example.com')->sole();
         $this->assertAuthenticatedAs($user);
@@ -73,21 +92,31 @@ class InvitationTest extends TestCase
         $this->assertNotNull(Invitation::sole()->accepted_at);
 
         auth()->logout();
-        $this->post(route('invitations.accept.store', $token), ['password' => 'password', 'password_confirmation' => 'password'])
-            ->assertSessionHasErrors('password');
+        $this->post(route('invitations.accept.verify'), ['email' => 'luis@example.com', 'code' => $code])
+            ->assertSessionHasErrors('code');
         $this->assertSame(1, User::query()->where('email', 'luis@example.com')->count());
+    }
+
+    public function test_code_only_works_with_the_invited_email(): void
+    {
+        $code = $this->invite($this->companyAdmin());
+
+        $this->post(route('invitations.accept.verify'), ['email' => 'otro@example.com', 'code' => $code])
+            ->assertSessionHasErrors('code');
+        $this->post(route('invitations.accept.store'), $this->account())->assertRedirect(route('invitations.accept'));
+
+        $this->assertSame(0, User::query()->where('email', 'luis@example.com')->count());
     }
 
     public function test_invited_person_can_add_profile_photo_when_accepting(): void
     {
         Storage::fake(Config::string('arena.files.disk'));
-        $token = $this->invite($this->companyAdmin());
+        $code = $this->invite($this->companyAdmin());
 
-        $this->post(route('invitations.accept.store', $token), [
-            'password' => 'password',
-            'password_confirmation' => 'password',
+        $this->post(route('invitations.accept.verify'), ['email' => 'luis@example.com', 'code' => $code]);
+        $this->post(route('invitations.accept.store'), $this->account([
             'avatar' => UploadedFile::fake()->image('yo.png', 512, 512),
-        ])->assertRedirect(route('dashboard'));
+        ]))->assertRedirect(route('dashboard'));
 
         $this->assertNotNull(User::query()->where('email', 'luis@example.com')->sole()->id_avatar_file);
     }
@@ -95,22 +124,33 @@ class InvitationTest extends TestCase
     public function test_expired_cancelled_or_inactive_company_invitation_does_not_create_user(): void
     {
         $admin = $this->companyAdmin();
-        $accept = fn (string $token) => $this->post(route('invitations.accept.store', $token), ['password' => 'password', 'password_confirmation' => 'password']);
+        $verify = fn (string $email, string $code) => $this->post(route('invitations.accept.verify'), ['email' => $email, 'code' => $code]);
 
-        $token = $this->invite($admin);
+        $code = $this->invite($admin);
         Invitation::query()->withoutGlobalScopes()->update(['expires_at' => now()->subMinute()]);
-        $accept($token)->assertSessionHasErrors('password');
+        $verify('luis@example.com', $code)->assertSessionHasErrors('code');
 
         Invitation::query()->withoutGlobalScopes()->forceDelete();
-        $token = $this->invite($admin);
+        $code = $this->invite($admin);
         Invitation::query()->withoutGlobalScopes()->sole()->delete();
-        $accept($token)->assertSessionHasErrors('password');
+        $verify('luis@example.com', $code)->assertSessionHasErrors('code');
 
-        $token = $this->invite($admin, ['email' => 'otro@example.com']);
+        $code = $this->invite($admin, ['email' => 'otro@example.com']);
         Company::query()->whereKey($admin->id_company)->update(['is_active' => false]);
-        $accept($token)->assertSessionHasErrors('password');
+        $verify('otro@example.com', $code)->assertSessionHasErrors('code');
 
         $this->assertSame(0, User::query()->whereIn('email', ['luis@example.com', 'otro@example.com'])->count());
+    }
+
+    public function test_invitation_that_expires_after_the_code_step_is_rejected(): void
+    {
+        $code = $this->invite($this->companyAdmin());
+
+        $this->post(route('invitations.accept.verify'), ['email' => 'luis@example.com', 'code' => $code])->assertSessionHasNoErrors();
+        Invitation::query()->withoutGlobalScopes()->update(['expires_at' => now()->subMinute()]);
+
+        $this->post(route('invitations.accept.store'), $this->account())->assertSessionHasErrors('password');
+        $this->assertSame(0, User::query()->where('email', 'luis@example.com')->count());
     }
 
     public function test_cannot_invite_with_platform_role_or_teams_of_another_company(): void

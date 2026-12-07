@@ -89,7 +89,7 @@ const fieldClass =
             <InputError :message="errors.description" />
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid items-start gap-4 sm:grid-cols-3">
             <div class="grid gap-2">
                 <Label for="task-status">Estado</Label>
                 <select id="task-status" name="id_status" :class="fieldClass">
@@ -140,7 +140,7 @@ const fieldClass =
             </div>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid items-start gap-4 sm:grid-cols-3">
             <div class="grid gap-2">
                 <Label for="task-start">Inicio</Label>
                 <input
@@ -174,7 +174,7 @@ const fieldClass =
             </div>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid items-start gap-4 sm:grid-cols-2">
             <div class="grid gap-2">
                 <Label>Grupos</Label>
                 <MultiSelect
@@ -202,6 +202,7 @@ const fieldClass =
                     v-model="teams"
                     name="teams"
                     :options="teamOptions"
+                    avatar-kind="team"
                     placeholder="Elegir teams"
                 />
                 <InputError :message="errors['teams.0']" />

@@ -78,7 +78,7 @@ class CompanyDocumentController extends Controller
             ->when($companyId !== null, fn (Builder $query) => $query->where('id_company', $companyId))
             ->with(['areas' => fn ($query) => $query->where('type', AreaType::Document)->with('groups')])
             ->orderBy('name')
-            ->get(['id', 'name', 'id_company']);
+            ->get(['id', 'name', 'id_company', 'id_avatar_file']);
 
         $canManage = $actor->can('documents.view-all') && $actor->can('areas.create');
 
@@ -126,6 +126,6 @@ class CompanyDocumentController extends Controller
             }
         }
 
-        return ['id' => $project->id, 'name' => $project->name, 'company_id' => $project->id_company, 'folders' => $folders];
+        return [...$project->toAvatarRef(), 'company_id' => $project->id_company, 'folders' => $folders];
     }
 }

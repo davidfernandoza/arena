@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Settings;
 
+use App\Concerns\DocumentValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Support\FileRules;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -10,7 +11,7 @@ use Illuminate\Support\Str;
 
 class ProfileUpdateRequest extends FormRequest
 {
-    use ProfileValidationRules;
+    use DocumentValidationRules, ProfileValidationRules;
 
     /**
      * Prepare the data for validation.
@@ -30,7 +31,11 @@ class ProfileUpdateRequest extends FormRequest
     public function rules(): array
     {
         // Foto de perfil opcional (bloque V): ya viene recortada en cuadrado desde el navegador.
-        return [...$this->profileRules($this->user()->id), ...FileRules::image('avatar')];
+        return [
+            ...$this->profileRules($this->user()->id),
+            ...$this->documentRules($this->input('document_type'), $this->user()->id),
+            ...FileRules::image('avatar'),
+        ];
     }
 
     /**
@@ -38,6 +43,6 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['avatar' => 'foto de perfil'];
+        return ['avatar' => 'foto de perfil', ...$this->documentAttributes()];
     }
 }

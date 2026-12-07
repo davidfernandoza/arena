@@ -1,0 +1,1208 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Arena — Identidad Visual</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400&display=swap">
+
+<style>
+/* Layout: hero ancho + secciones apiladas en columna única */
+:root {
+  /* Marca — índigo eléctrico */
+  --brand-50:   oklch(0.970 0.030 264);
+  --brand-100:  oklch(0.930 0.058 264);
+  --brand-200:  oklch(0.840 0.095 264);
+  --brand-300:  oklch(0.730 0.140 264);
+  --brand-500:  oklch(0.520 0.220 264);
+  --brand-700:  oklch(0.390 0.195 264);
+  --brand-900:  oklch(0.240 0.145 264);
+  --brand-950:  oklch(0.155 0.090 264);
+
+  /* Acento — ámbar cálido */
+  --amber-50:   oklch(0.970 0.040 60);
+  --amber-300:  oklch(0.870 0.145 60);
+  --amber-500:  oklch(0.750 0.185 58);
+  --amber-700:  oklch(0.590 0.165 50);
+
+  /* Neutrales — tinte índigo */
+  --bg:         oklch(0.985 0.003 264);
+  --surface:    oklch(1.000 0.000 0);
+  --surface-2:  oklch(0.966 0.005 264);
+  --border:     oklch(0.904 0.012 264);
+  --border-2:   oklch(0.868 0.016 264);
+
+  /* Texto */
+  --fg:         oklch(0.175 0.028 264);
+  --fg-2:       oklch(0.440 0.040 264);
+  --fg-3:       oklch(0.620 0.025 264);
+
+  /* Semánticos */
+  --ok:         oklch(0.580 0.155 155);
+  --ok-bg:      oklch(0.950 0.045 155);
+  --warn:       oklch(0.750 0.185 60);
+  --warn-bg:    oklch(0.960 0.045 60);
+  --bad:        oklch(0.545 0.215 25);
+  --bad-bg:     oklch(0.960 0.040 25);
+
+  /* Tipografía */
+  --f-display: 'Syne', system-ui, sans-serif;
+  --f-body:    'Instrument Sans', system-ui, sans-serif;
+  --f-mono:    'JetBrains Mono', ui-monospace, monospace;
+
+  /* Radio */
+  --r1: 4px; --r2: 8px; --r3: 12px; --r4: 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        oklch(0.130 0.024 264);
+    --surface:   oklch(0.175 0.023 264);
+    --surface-2: oklch(0.215 0.022 264);
+    --border:    oklch(0.280 0.022 264);
+    --border-2:  oklch(0.330 0.020 264);
+    --fg:        oklch(0.960 0.007 264);
+    --fg-2:      oklch(0.710 0.018 264);
+    --fg-3:      oklch(0.500 0.022 264);
+    --brand-50:  oklch(0.220 0.065 264);
+    --brand-100: oklch(0.260 0.080 264);
+    --brand-200: oklch(0.320 0.110 264);
+    --amber-50:  oklch(0.220 0.055 58);
+    --ok-bg:     oklch(0.200 0.060 155);
+    --warn-bg:   oklch(0.210 0.065 58);
+    --bad-bg:    oklch(0.210 0.065 25);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg:        oklch(0.130 0.024 264);
+  --surface:   oklch(0.175 0.023 264);
+  --surface-2: oklch(0.215 0.022 264);
+  --border:    oklch(0.280 0.022 264);
+  --border-2:  oklch(0.330 0.020 264);
+  --fg:        oklch(0.960 0.007 264);
+  --fg-2:      oklch(0.710 0.018 264);
+  --fg-3:      oklch(0.500 0.022 264);
+  --brand-50:  oklch(0.220 0.065 264);
+  --brand-100: oklch(0.260 0.080 264);
+  --brand-200: oklch(0.320 0.110 264);
+  --amber-50:  oklch(0.220 0.055 58);
+  --ok-bg:     oklch(0.200 0.060 155);
+  --warn-bg:   oklch(0.210 0.065 58);
+  --bad-bg:    oklch(0.210 0.065 25);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  font-family: var(--f-body);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+}
+
+/* ═══ HERO ═══ */
+.hero {
+  background: var(--brand-950);
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 72px);
+  padding-bottom: 72px;
+  padding-left: max(32px, env(safe-area-inset-left, 0px));
+  padding-right: max(32px, env(safe-area-inset-right, 0px));
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 48px;
+}
+
+.hero-eyebrow {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brand-300);
+}
+
+.logo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.logo-icon {
+  width: 48px;
+  height: 48px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.logo-word {
+  font-family: var(--f-display);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: white;
+  line-height: 1;
+}
+
+.logo-word span {
+  color: var(--amber-500);
+}
+
+.logo-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: flex-end;
+}
+
+.logo-variant {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.logo-variant-label {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brand-300);
+  text-align: center;
+}
+
+.lv-primary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--brand-900);
+  padding: 16px 20px;
+  border-radius: var(--r3);
+  border: 1px solid oklch(0.32 0.10 264);
+}
+
+.lv-primary .logo-word { font-size: 22px; }
+.lv-primary .logo-icon { width: 28px; height: 29px; }
+
+.lv-icon-only {
+  background: var(--brand-500);
+  padding: 14px;
+  border-radius: var(--r3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lv-icon-sm {
+  background: var(--brand-500);
+  padding: 8px;
+  border-radius: var(--r2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lv-icon-sm svg { width: 20px; height: 21px; }
+
+.lv-dark-bg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: white;
+  padding: 12px 16px;
+  border-radius: var(--r3);
+}
+
+.lv-dark-bg .logo-word { font-size: 18px; color: var(--brand-950); }
+.lv-dark-bg svg { color: var(--brand-500); width: 22px; height: 23px; }
+.lv-dark-bg .logo-word span { color: var(--amber-700); }
+
+.hero-desc {
+  font-size: 14px;
+  color: var(--brand-200);
+  max-width: 480px;
+  line-height: 1.7;
+}
+
+/* ═══ WRAPPER ═══ */
+.wrapper {
+  max-width: 900px;
+  margin: 0 auto;
+  padding-block: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 72px;
+}
+
+/* ═══ SECCIÓN ═══ */
+.section-label {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brand-500);
+  margin-bottom: 20px;
+}
+
+.section-title {
+  font-family: var(--f-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+  text-wrap: balance;
+}
+
+.section-desc {
+  color: var(--fg-2);
+  font-size: 14px;
+  margin-bottom: 32px;
+  max-width: 560px;
+}
+
+/* ═══ COLORES ═══ */
+.palette-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.palette-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.palette-row-label {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--fg-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.swatch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 80px;
+  flex: 1;
+}
+
+.swatch-block {
+  height: 56px;
+  border-radius: var(--r2);
+  border: 1px solid rgba(0,0,0,0.06);
+  position: relative;
+}
+
+.swatch-primary .swatch-block::after {
+  content: 'PRIMARY';
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  font-family: var(--f-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: white;
+  opacity: 0.9;
+}
+
+.swatch-info { font-size: 11px; }
+.swatch-name { font-weight: 600; color: var(--fg); }
+.swatch-val { font-family: var(--f-mono); color: var(--fg-3); font-size: 10px; word-break: break-all; }
+
+/* ═══ TIPOGRAFÍA ═══ */
+.type-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.type-row {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.type-meta {
+  min-width: 100px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.type-meta-name { font-family: var(--f-mono); font-size: 10px; color: var(--fg-3); }
+.type-meta-val  { font-family: var(--f-mono); font-size: 10px; color: var(--brand-500); }
+.type-sample { min-width: 0; }
+
+.ts-hero-title    { font-family: var(--f-display); font-size: 48px; font-weight: 800; letter-spacing: -0.025em; line-height: 1; }
+.ts-page-title    { font-family: var(--f-display); font-size: 32px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.1; }
+.ts-section-title { font-family: var(--f-display); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.ts-body-lg       { font-size: 16px; line-height: 1.65; }
+.ts-body          { font-size: 15px; line-height: 1.6; }
+.ts-small         { font-size: 13px; color: var(--fg-2); }
+.ts-label         { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-3); }
+.ts-mono          { font-family: var(--f-mono); font-size: 13px; }
+
+/* ═══ COMPONENTES ═══ */
+.components-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+@media (max-width: 600px) { .components-row { grid-template-columns: 1fr; } }
+
+/* Botones */
+.btn-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 20px; }
+
+.btn {
+  font-family: var(--f-body);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: var(--r2);
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity .15s, transform .1s;
+  text-decoration: none;
+}
+
+.btn:hover { opacity: .88; transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+
+.btn-primary   { background: var(--brand-500); color: white; }
+.btn-secondary { background: var(--brand-100); color: var(--brand-700); border: 1px solid var(--brand-200); }
+.btn-ghost     { background: transparent; color: var(--fg-2); border: 1px solid var(--border); }
+.btn-amber     { background: var(--amber-500); color: oklch(0.14 0.02 264); }
+.btn-sm        { font-size: 12px; padding: 5px 10px; }
+
+/* Badges */
+.badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 100px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  letter-spacing: 0.01em;
+}
+
+.badge-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+.badge-brand  { background: var(--brand-100); color: var(--brand-700); }
+.badge-amber  { background: var(--amber-50); color: var(--amber-700); }
+.badge-ok     { background: var(--ok-bg); color: var(--ok); }
+.badge-bad    { background: var(--bad-bg); color: var(--bad); }
+.badge-muted  { background: var(--surface-2); color: var(--fg-3); }
+
+/* ─── Sidebar mockup ─── */
+.sidebar-mock {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r3);
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.sidebar-header {
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-logo-box {
+  width: 28px;
+  height: 28px;
+  background: var(--brand-500);
+  border-radius: var(--r1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sidebar-logo-box svg { width: 16px; height: 17px; color: white; }
+.sidebar-app-name { font-family: var(--f-display); font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+.sidebar-org      { font-size: 11px; color: var(--fg-3); }
+
+.sidebar-section  { padding: 12px 10px 4px; }
+.sidebar-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+  padding: 0 6px;
+  margin-bottom: 2px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r1);
+  color: var(--fg-2);
+  cursor: pointer;
+}
+
+.nav-item.active {
+  background: var(--brand-100);
+  color: var(--brand-700);
+  font-weight: 600;
+}
+
+.nav-item:not(.active):hover {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.nav-icon {
+  width: 16px;
+  height: 16px;
+  opacity: .7;
+  flex-shrink: 0;
+}
+
+.nav-item.active .nav-icon { opacity: 1; }
+
+.nav-badge {
+  margin-left: auto;
+  background: var(--brand-500);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 100px;
+  min-width: 18px;
+  text-align: center;
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--border);
+  padding: 10px 10px;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r2);
+  cursor: pointer;
+}
+
+.user-row:hover { background: var(--surface-2); }
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand-500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.user-info { flex: 1; min-width: 0; }
+.user-name  { font-weight: 600; font-size: 13px; }
+.user-email { font-size: 11px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ─── Task card mockup ─── */
+.board-col {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r3);
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.col-header {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.col-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+
+.col-name   { font-weight: 600; font-size: 13px; }
+.col-count  { margin-left: auto; font-size: 11px; color: var(--fg-3); background: var(--surface-2); padding: 1px 7px; border-radius: 100px; }
+
+.cards { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+.task-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 12px 14px;
+}
+
+.task-title { font-weight: 500; color: var(--fg); margin-bottom: 8px; line-height: 1.4; }
+
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 100px;
+}
+
+.priority-high   { background: var(--bad-bg); color: var(--bad); }
+.priority-medium { background: var(--warn-bg); color: oklch(0.52 0.16 55); }
+.priority-low    { background: var(--ok-bg); color: var(--ok); }
+
+.task-assignee { margin-left: auto; }
+.assignee-avatar { width: 20px; height: 20px; border-radius: 50%; background: var(--brand-300); display: flex; align-items: center; justify-content: center; color: white; font-size: 9px; font-weight: 700; }
+
+/* ═══ CSS EXPORT ═══ */
+.code-block {
+  background: var(--brand-950);
+  border-radius: var(--r3);
+  overflow: hidden;
+  position: relative;
+}
+
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: oklch(0.11 0.07 264);
+  border-bottom: 1px solid oklch(0.22 0.09 264);
+}
+
+.code-filename { font-family: var(--f-mono); font-size: 12px; color: var(--brand-200); }
+
+.copy-btn {
+  font-family: var(--f-body);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--r1);
+  border: 1px solid oklch(0.35 0.10 264);
+  background: oklch(0.22 0.09 264);
+  color: var(--brand-200);
+  cursor: pointer;
+  letter-spacing: 0.03em;
+}
+
+.copy-btn:hover { background: oklch(0.28 0.10 264); }
+
+pre {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  padding: 20px 20px;
+  overflow-x: auto;
+  color: oklch(0.85 0.04 264);
+  margin: 0;
+}
+
+pre .cm { color: oklch(0.52 0.08 264); }
+pre .kw { color: var(--brand-300); }
+pre .at { color: var(--amber-300); }
+pre .vr { color: oklch(0.78 0.08 264); }
+pre .vl { color: oklch(0.72 0.14 155); }
+
+/* ═══ THEME TOGGLE ═══ */
+.theme-toggle {
+  position: fixed;
+  bottom: 20px;
+  right: max(20px, env(safe-area-inset-right, 0px));
+  z-index: 10;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--fg);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12);
+}
+
+/* ═══ DIVIDER ═══ */
+hr { border: none; border-top: 1px solid var(--border); }
+
+@media (max-width: 540px) {
+  .hero { padding-left: max(20px, env(safe-area-inset-left,0px)); padding-right: max(20px, env(safe-area-inset-right,0px)); }
+  .ts-hero-title { font-size: 32px; }
+  .ts-page-title { font-size: 24px; }
+  .swatches { gap: 4px; }
+  .swatch { min-width: 60px; }
+}
+</style>
+
+<!-- ═══ HERO ═══ -->
+<div class="hero">
+  <div class="hero-eyebrow">Identidad visual · 2026</div>
+
+  <div>
+    <div class="logo-row">
+      <svg class="logo-icon" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+        <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+          d="M4 40 L4 18 Q4 4 20 4 Q36 4 36 18 L36 40 Z M12 40 L12 22 Q12 12 20 12 Q28 12 28 22 L28 40 Z"/>
+      </svg>
+      <span class="logo-word">aren<span>a</span></span>
+    </div>
+    <div class="hero-desc" style="margin-top:16px">
+      Sistema de gestión de proyectos interno. Paleta índigo eléctrico + ámbar, tipografía Syne × Instrument Sans.
+    </div>
+  </div>
+
+  <!-- Variaciones -->
+  <div class="logo-variants">
+    <!-- con wordmark en fondo oscuro -->
+    <div class="logo-variant">
+      <div class="lv-primary">
+        <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" class="logo-icon" style="color:white">
+          <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+            d="M4 40 L4 18 Q4 4 20 4 Q36 4 36 18 L36 40 Z M12 40 L12 22 Q12 12 20 12 Q28 12 28 22 L28 40 Z"/>
+        </svg>
+        <span class="logo-word" style="font-size:22px">aren<span>a</span></span>
+      </div>
+      <span class="logo-variant-label">Fondo oscuro</span>
+    </div>
+
+    <!-- ícono solo -->
+    <div class="logo-variant">
+      <div class="lv-icon-only">
+        <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" style="width:36px;height:36px;color:white">
+          <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+            d="M4 40 L4 18 Q4 4 20 4 Q36 4 36 18 L36 40 Z M12 40 L12 22 Q12 12 20 12 Q28 12 28 22 L28 40 Z"/>
+        </svg>
+      </div>
+      <span class="logo-variant-label">Ícono app</span>
+    </div>
+
+    <!-- favicon -->
+    <div class="logo-variant">
+      <div class="lv-icon-sm">
+        <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" style="color:white">
+          <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+            d="M4 40 L4 18 Q4 4 20 4 Q36 4 36 18 L36 40 Z M12 40 L12 22 Q12 12 20 12 Q28 12 28 22 L28 40 Z"/>
+        </svg>
+      </div>
+      <span class="logo-variant-label">16–32 px</span>
+    </div>
+
+    <!-- fondo blanco -->
+    <div class="logo-variant">
+      <div class="lv-dark-bg">
+        <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+          <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+            d="M4 40 L4 18 Q4 4 20 4 Q36 4 36 18 L36 40 Z M12 40 L12 22 Q12 12 20 12 Q28 12 28 22 L28 40 Z"/>
+        </svg>
+        <span class="logo-word">aren<span>a</span></span>
+      </div>
+      <span class="logo-variant-label">Fondo claro</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CONTENIDO ═══ -->
+<div class="wrapper">
+
+  <!-- PALETA DE COLORES -->
+  <section>
+    <div class="section-label">Colores</div>
+    <div class="section-title">Paleta de colores</div>
+    <div class="section-desc">Índigo eléctrico como color de marca. Neutrales con tinte índigo para coherencia visual. Ámbar como acento de acción.</div>
+
+    <div class="palette-grid">
+
+      <!-- Marca -->
+      <div class="palette-row">
+        <div class="palette-row-label">Marca — Índigo</div>
+        <div class="swatches">
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.970 0.030 264)"></div>
+            <div class="swatch-info"><div class="swatch-name">50</div><div class="swatch-val">oklch(.970 .030 264)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.930 0.058 264)"></div>
+            <div class="swatch-info"><div class="swatch-name">100</div><div class="swatch-val">oklch(.930 .058 264)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.840 0.095 264)"></div>
+            <div class="swatch-info"><div class="swatch-name">200</div><div class="swatch-val">oklch(.840 .095 264)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.730 0.140 264)"></div>
+            <div class="swatch-info"><div class="swatch-name">300</div><div class="swatch-val">oklch(.730 .140 264)</div></div>
+          </div>
+          <div class="swatch swatch-primary">
+            <div class="swatch-block" style="background:oklch(0.520 0.220 264)"></div>
+            <div class="swatch-info"><div class="swatch-name">500 ★</div><div class="swatch-val">oklch(.520 .220 264)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.390 0.195 264)"></div>
+            <div class="swatch-info"><div class="swatch-name">700</div><div class="swatch-val">oklch(.390 .195 264)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.240 0.145 264)"></div>
+            <div class="swatch-info"><div class="swatch-name">900</div><div class="swatch-val">oklch(.240 .145 264)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.155 0.090 264)"></div>
+            <div class="swatch-info"><div class="swatch-name">950</div><div class="swatch-val">oklch(.155 .090 264)</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acento -->
+      <div class="palette-row">
+        <div class="palette-row-label">Acento — Ámbar</div>
+        <div class="swatches">
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.970 0.040 60)"></div>
+            <div class="swatch-info"><div class="swatch-name">50</div><div class="swatch-val">oklch(.970 .040 60)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.870 0.145 60)"></div>
+            <div class="swatch-info"><div class="swatch-name">300</div><div class="swatch-val">oklch(.870 .145 60)</div></div>
+          </div>
+          <div class="swatch swatch-primary">
+            <div class="swatch-block" style="background:oklch(0.750 0.185 58)"></div>
+            <div class="swatch-info"><div class="swatch-name">500 ★</div><div class="swatch-val">oklch(.750 .185 58)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.590 0.165 50)"></div>
+            <div class="swatch-info"><div class="swatch-name">700</div><div class="swatch-val">oklch(.590 .165 50)</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Semánticos -->
+      <div class="palette-row">
+        <div class="palette-row-label">Semánticos</div>
+        <div class="swatches">
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.580 0.155 155)"></div>
+            <div class="swatch-info"><div class="swatch-name">Éxito</div><div class="swatch-val">oklch(.580 .155 155)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.750 0.185 60)"></div>
+            <div class="swatch-info"><div class="swatch-name">Aviso</div><div class="swatch-val">oklch(.750 .185 60)</div></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-block" style="background:oklch(0.545 0.215 25)"></div>
+            <div class="swatch-info"><div class="swatch-name">Crítico</div><div class="swatch-val">oklch(.545 .215 25)</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <hr>
+
+  <!-- TIPOGRAFÍA -->
+  <section>
+    <div class="section-label">Tipografía</div>
+    <div class="section-title">Escala tipográfica</div>
+    <div class="section-desc">Syne para títulos: geométrica, contemporánea. Instrument Sans para cuerpo: ya en uso en el proyecto. JetBrains Mono para código y metadatos.</div>
+
+    <div class="type-scale">
+      <div class="type-row">
+        <div class="type-meta">
+          <span class="type-meta-name">Hero title</span>
+          <span class="type-meta-val">Syne 800 · 48px</span>
+        </div>
+        <div class="type-sample ts-hero-title">Arena</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta">
+          <span class="type-meta-name">Page title</span>
+          <span class="type-meta-val">Syne 700 · 32px</span>
+        </div>
+        <div class="type-sample ts-page-title">Mis proyectos</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta">
+          <span class="type-meta-name">Section</span>
+          <span class="type-meta-val">Syne 700 · 20px</span>
+        </div>
+        <div class="type-sample ts-section-title">Tareas activas</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta">
+          <span class="type-meta-name">Body large</span>
+          <span class="type-meta-val">Instrument 400 · 16px</span>
+        </div>
+        <div class="type-sample ts-body-lg">Sistema de gestión de proyectos y tareas para equipos.</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta">
+          <span class="type-meta-name">Body</span>
+          <span class="type-meta-val">Instrument 400 · 15px</span>
+        </div>
+        <div class="type-sample ts-body">Descripción de tarea, comentarios y actividad del proyecto.</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta">
+          <span class="type-meta-name">Small</span>
+          <span class="type-meta-val">Instrument 400 · 13px</span>
+        </div>
+        <div class="type-sample ts-small">Actualizado hace 2 horas · Asignado a David Torres</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta">
+          <span class="type-meta-name">Label</span>
+          <span class="type-meta-val">Instrument 600 · 11px</span>
+        </div>
+        <div class="type-sample ts-label">Estado del proyecto</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta">
+          <span class="type-meta-name">Mono</span>
+          <span class="type-meta-val">JetBrains · 13px</span>
+        </div>
+        <div class="type-sample ts-mono">oklch(.520 .220 264) · PR-2041</div>
+      </div>
+    </div>
+  </section>
+
+  <hr>
+
+  <!-- COMPONENTES -->
+  <section>
+    <div class="section-label">Componentes</div>
+    <div class="section-title">UI en contexto</div>
+    <div class="section-desc">Vista previa del sidebar, tarjetas de tarea, botones y badges aplicando la paleta.</div>
+
+    <!-- Botones -->
+    <div style="margin-bottom:28px">
+      <div class="ts-label" style="margin-bottom:12px">Botones</div>
+      <div class="btn-group">
+        <button class="btn btn-primary">Nueva tarea</button>
+        <button class="btn btn-secondary">Filtrar</button>
+        <button class="btn btn-ghost">Cancelar</button>
+        <button class="btn btn-amber">Urgente</button>
+        <button class="btn btn-primary btn-sm">Guardar</button>
+      </div>
+    </div>
+
+    <!-- Badges -->
+    <div style="margin-bottom:32px">
+      <div class="ts-label" style="margin-bottom:12px">Badges / prioridades</div>
+      <div class="badge-row">
+        <span class="badge badge-bad"><span class="badge-dot" style="background:var(--bad)"></span>Alta</span>
+        <span class="badge badge-amber"><span class="badge-dot" style="background:var(--warn)"></span>Media</span>
+        <span class="badge badge-ok"><span class="badge-dot" style="background:var(--ok)"></span>Baja</span>
+        <span class="badge badge-brand">En progreso</span>
+        <span class="badge badge-muted">Backlog</span>
+        <span class="badge" style="background:var(--brand-100);color:var(--brand-500)">Revisión</span>
+      </div>
+    </div>
+
+    <div class="components-row">
+      <!-- Sidebar -->
+      <div>
+        <div class="ts-label" style="margin-bottom:10px">Sidebar</div>
+        <div class="sidebar-mock">
+          <div class="sidebar-header">
+            <div class="sidebar-logo-box">
+              <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+                <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+                  d="M4 40 L4 18 Q4 4 20 4 Q36 4 36 18 L36 40 Z M12 40 L12 22 Q12 12 20 12 Q28 12 28 22 L28 40 Z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="sidebar-app-name">arena</div>
+              <div class="sidebar-org">Pantherahub</div>
+            </div>
+          </div>
+
+          <div class="sidebar-section">
+            <div class="sidebar-section-label">General</div>
+            <div class="nav-item">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              Inicio
+            </div>
+            <div class="nav-item active">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+              Mis tareas
+              <span class="nav-badge">12</span>
+            </div>
+            <div class="nav-item">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+              Proyectos
+            </div>
+            <div class="nav-item">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+              Equipo
+            </div>
+          </div>
+
+          <div class="sidebar-section" style="padding-bottom:8px">
+            <div class="sidebar-section-label">Proyectos</div>
+            <div class="nav-item">
+              <span style="width:8px;height:8px;border-radius:50%;background:var(--brand-500);flex-shrink:0"></span>
+              Arena v2.0
+            </div>
+            <div class="nav-item">
+              <span style="width:8px;height:8px;border-radius:50%;background:var(--ok);flex-shrink:0"></span>
+              App móvil
+            </div>
+            <div class="nav-item">
+              <span style="width:8px;height:8px;border-radius:50%;background:var(--warn);flex-shrink:0"></span>
+              Marketing Q1
+            </div>
+          </div>
+
+          <div class="sidebar-footer">
+            <div class="user-row">
+              <div class="avatar">DT</div>
+              <div class="user-info">
+                <div class="user-name">David Torres</div>
+                <div class="user-email">david.t@pantherahub.com</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tablero de tareas -->
+      <div>
+        <div class="ts-label" style="margin-bottom:10px">Tablero</div>
+        <div class="board-col">
+          <div class="col-header">
+            <span class="col-dot" style="background:var(--brand-500)"></span>
+            <span class="col-name">En progreso</span>
+            <span class="col-count">3</span>
+          </div>
+          <div class="cards">
+            <div class="task-card">
+              <div class="task-title">Diseño del sistema de autenticación con passkeys</div>
+              <div class="task-meta">
+                <span class="priority priority-high">Alta</span>
+                <span class="badge badge-brand" style="font-size:11px">Arena v2.0</span>
+                <div class="task-assignee">
+                  <div class="assignee-avatar">DT</div>
+                </div>
+              </div>
+            </div>
+            <div class="task-card">
+              <div class="task-title">Integrar editor de texto rico en comentarios</div>
+              <div class="task-meta">
+                <span class="priority priority-medium">Media</span>
+                <span class="badge badge-muted" style="font-size:11px">Feature</span>
+                <div class="task-assignee">
+                  <div class="assignee-avatar" style="background:var(--ok)">MR</div>
+                </div>
+              </div>
+            </div>
+            <div class="task-card">
+              <div class="task-title">Notificaciones en tiempo real via WebSockets</div>
+              <div class="task-meta">
+                <span class="priority priority-low">Baja</span>
+                <div class="task-assignee">
+                  <div class="assignee-avatar" style="background:var(--amber-500);color:oklch(.14 .02 264)">JL</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr>
+
+  <!-- CSS EXPORT -->
+  <section>
+    <div class="section-label">Implementación</div>
+    <div class="section-title">Variables CSS para app.css</div>
+    <div class="section-desc">Reemplaza los valores en <code style="font-family:var(--f-mono);font-size:13px;background:var(--surface-2);padding:1px 6px;border-radius:4px">resources/css/app.css</code> dentro de <code style="font-family:var(--f-mono);font-size:13px;background:var(--surface-2);padding:1px 6px;border-radius:4px">:root</code> y <code style="font-family:var(--f-mono);font-size:13px;background:var(--surface-2);padding:1px 6px;border-radius:4px">.dark</code>.</div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-filename">resources/css/app.css — tokens</span>
+        <button class="copy-btn" onclick="copyCSS(this)">Copiar</button>
+      </div>
+<pre id="css-output"><span class="cm">/* ─── :root (modo claro) ─── */</span>
+<span class="at">--primary</span>:            <span class="vl">oklch(0.520 0.220 264)</span>;   <span class="cm">/* índigo-500 */</span>
+<span class="at">--primary-foreground</span>: <span class="vl">oklch(0.985 0.005 264)</span>;
+
+<span class="at">--secondary</span>:            <span class="vl">oklch(0.930 0.058 264)</span>;  <span class="cm">/* índigo-100 */</span>
+<span class="at">--secondary-foreground</span>: <span class="vl">oklch(0.390 0.195 264)</span>;
+
+<span class="at">--accent</span>:            <span class="vl">oklch(0.750 0.185 58)</span>;    <span class="cm">/* ámbar-500 */</span>
+<span class="at">--accent-foreground</span>: <span class="vl">oklch(0.140 0.020 264)</span>;
+
+<span class="at">--background</span>: <span class="vl">oklch(0.985 0.003 264)</span>;
+<span class="at">--foreground</span>: <span class="vl">oklch(0.175 0.028 264)</span>;
+
+<span class="at">--card</span>:            <span class="vl">oklch(1.000 0.000 0)</span>;
+<span class="at">--card-foreground</span>: <span class="vl">oklch(0.175 0.028 264)</span>;
+
+<span class="at">--muted</span>:            <span class="vl">oklch(0.966 0.005 264)</span>;
+<span class="at">--muted-foreground</span>: <span class="vl">oklch(0.620 0.025 264)</span>;
+
+<span class="at">--border</span>: <span class="vl">oklch(0.904 0.012 264)</span>;
+<span class="at">--input</span>:  <span class="vl">oklch(0.904 0.012 264)</span>;
+<span class="at">--ring</span>:   <span class="vl">oklch(0.840 0.095 264)</span>;
+
+<span class="at">--destructive</span>:            <span class="vl">oklch(0.545 0.215 25)</span>;
+<span class="at">--destructive-foreground</span>: <span class="vl">oklch(0.985 0.000 0)</span>;
+
+<span class="at">--sidebar</span>:                       <span class="vl">oklch(0.985 0.003 264)</span>;
+<span class="at">--sidebar-foreground</span>:            <span class="vl">oklch(0.175 0.028 264)</span>;
+<span class="at">--sidebar-primary</span>:               <span class="vl">oklch(0.520 0.220 264)</span>;
+<span class="at">--sidebar-primary-foreground</span>:    <span class="vl">oklch(0.985 0.005 264)</span>;
+<span class="at">--sidebar-accent</span>:                <span class="vl">oklch(0.930 0.058 264)</span>;
+<span class="at">--sidebar-accent-foreground</span>:     <span class="vl">oklch(0.390 0.195 264)</span>;
+<span class="at">--sidebar-border</span>:                <span class="vl">oklch(0.904 0.012 264)</span>;
+
+<span class="cm">/* ─── .dark (modo oscuro) ─── */</span>
+<span class="at">--primary</span>:            <span class="vl">oklch(0.730 0.140 264)</span>;   <span class="cm">/* índigo-300 */</span>
+<span class="at">--primary-foreground</span>: <span class="vl">oklch(0.155 0.090 264)</span>;
+
+<span class="at">--secondary</span>:            <span class="vl">oklch(0.260 0.080 264)</span>;
+<span class="at">--secondary-foreground</span>: <span class="vl">oklch(0.840 0.095 264)</span>;
+
+<span class="at">--accent</span>:            <span class="vl">oklch(0.750 0.185 58)</span>;
+<span class="at">--accent-foreground</span>: <span class="vl">oklch(0.140 0.020 264)</span>;
+
+<span class="at">--background</span>: <span class="vl">oklch(0.130 0.024 264)</span>;
+<span class="at">--foreground</span>: <span class="vl">oklch(0.960 0.007 264)</span>;
+
+<span class="at">--card</span>:            <span class="vl">oklch(0.175 0.023 264)</span>;
+<span class="at">--card-foreground</span>: <span class="vl">oklch(0.960 0.007 264)</span>;
+
+<span class="at">--muted</span>:            <span class="vl">oklch(0.215 0.022 264)</span>;
+<span class="at">--muted-foreground</span>: <span class="vl">oklch(0.500 0.022 264)</span>;
+
+<span class="at">--border</span>: <span class="vl">oklch(0.280 0.022 264)</span>;
+<span class="at">--input</span>:  <span class="vl">oklch(0.280 0.022 264)</span>;
+<span class="at">--ring</span>:   <span class="vl">oklch(0.390 0.195 264)</span>;
+
+<span class="at">--destructive</span>:            <span class="vl">oklch(0.545 0.215 25)</span>;
+<span class="at">--destructive-foreground</span>: <span class="vl">oklch(0.985 0.000 0)</span>;
+
+<span class="at">--sidebar</span>:                       <span class="vl">oklch(0.155 0.090 264)</span>;
+<span class="at">--sidebar-foreground</span>:            <span class="vl">oklch(0.960 0.007 264)</span>;
+<span class="at">--sidebar-primary</span>:               <span class="vl">oklch(0.520 0.220 264)</span>;
+<span class="at">--sidebar-primary-foreground</span>:    <span class="vl">oklch(0.985 0.005 264)</span>;
+<span class="at">--sidebar-accent</span>:                <span class="vl">oklch(0.260 0.080 264)</span>;
+<span class="at">--sidebar-accent-foreground</span>:     <span class="vl">oklch(0.840 0.095 264)</span>;
+<span class="at">--sidebar-border</span>:                <span class="vl">oklch(0.280 0.022 264)</span>;</pre>
+    </div>
+
+    <!-- Fuentes -->
+    <div style="margin-top:24px">
+      <div class="ts-label" style="margin-bottom:12px">Fuentes — agregar a app.css</div>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="code-filename">resources/css/app.css — @import</span>
+          <button class="copy-btn" onclick="copyFonts(this)">Copiar</button>
+        </div>
+<pre id="fonts-output"><span class="cm">/* Pegar al inicio de app.css, antes de @import 'tailwindcss' */</span>
+@import url(<span class="vl">'https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400&display=swap'</span>);
+
+<span class="cm">/* En @theme inline, reemplazar --font-sans: */</span>
+<span class="at">--font-sans</span>: <span class="vl">'Instrument Sans'</span>, ui-sans-serif, system-ui, sans-serif;
+<span class="at">--font-display</span>: <span class="vl">'Syne'</span>, system-ui, sans-serif;
+<span class="at">--font-mono</span>: <span class="vl">'JetBrains Mono'</span>, ui-monospace, monospace;</pre>
+      </div>
+    </div>
+  </section>
+
+  <div style="height:40px"></div>
+</div>
+
+<!-- Toggle tema -->
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Cambiar tema">
+  <svg id="theme-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+    <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+  </svg>
+  <span id="theme-label">Oscuro</span>
+</button>
+
+<script>
+  let dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+  function updateBtn() {
+    const lbl = document.getElementById('theme-label');
+    lbl.textContent = dark ? 'Claro' : 'Oscuro';
+  }
+
+  function toggleTheme() {
+    dark = !dark;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    updateBtn();
+  }
+
+  updateBtn();
+
+  function copyCSS(btn) {
+    const text = document.getElementById('css-output').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = '¡Copiado!';
+      setTimeout(() => btn.textContent = 'Copiar', 2000);
+    }).catch(() => {
+      btn.textContent = 'Ver arriba';
+    });
+  }
+
+  function copyFonts(btn) {
+    const text = document.getElementById('fonts-output').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = '¡Copiado!';
+      setTimeout(() => btn.textContent = 'Copiar', 2000);
+    }).catch(() => {
+      btn.textContent = 'Ver arriba';
+    });
+  }
+</script>
+
+</body></html>

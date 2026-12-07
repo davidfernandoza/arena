@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Models\File;
+use App\Models\Project;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Support\Facades\Config;
@@ -11,8 +13,9 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Entrega la foto de perfil de un usuario y el logo de una empresa desde el disco
- * privado (nunca hay URL pública). Solo los ve gente de la misma empresa o de plataforma.
+ * Entrega la foto de perfil de un usuario, el logo de una empresa y el avatar de un
+ * proyecto o team desde el disco privado (nunca hay URL pública). Solo los ve gente de
+ * la misma empresa o de plataforma.
  */
 class ProfileImageController extends Controller
 {
@@ -70,6 +73,60 @@ class ProfileImageController extends Controller
         abort_unless($this->canSee($actor, $company->id), 404);
 
         return $this->stream($company->id_logo_file);
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Entrega el avatar de un proyecto. Solo gente de su empresa o de plataforma.
+     *
+     * Paso a paso:
+     * - El proyecto llega por la ruta (CompanyScope ya oculta los de otras empresas).
+     * - Revisa canSee() y entrega el archivo con stream().
+     *
+     * Parámetros:
+     * - $project: proyecto de la ruta. $actor: usuario logueado.
+     *
+     * Retorna:
+     * - StreamedResponse: la imagen (o 404 si no tiene o no la puede ver).
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta GET /projects/{project}/avatar (Project::avatarUrl()).
+     *
+     * A quién llama este método y para qué:
+     * - canSee(), stream().
+     */
+    public function projectAvatar(Project $project, #[CurrentUser] User $actor): StreamedResponse
+    {
+        abort_unless($this->canSee($actor, $project->id_company), 404);
+
+        return $this->stream($project->id_avatar_file);
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Entrega el avatar de un team. Solo gente de su empresa o de plataforma.
+     *
+     * Paso a paso:
+     * - El team llega por la ruta (CompanyScope ya oculta los de otras empresas).
+     * - Revisa canSee() y entrega el archivo con stream().
+     *
+     * Parámetros:
+     * - $team: team de la ruta. $actor: usuario logueado.
+     *
+     * Retorna:
+     * - StreamedResponse: la imagen (o 404 si no tiene o no la puede ver).
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta GET /teams/{team}/avatar (Team::avatarUrl()).
+     *
+     * A quién llama este método y para qué:
+     * - canSee(), stream().
+     */
+    public function teamAvatar(Team $team, #[CurrentUser] User $actor): StreamedResponse
+    {
+        abort_unless($this->canSee($actor, $team->id_company), 404);
+
+        return $this->stream($team->id_avatar_file);
     }
 
     /**

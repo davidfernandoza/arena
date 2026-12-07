@@ -7,18 +7,23 @@ return [
     | Datos iniciales (seeders)
     |--------------------------------------------------------------------------
     |
-    | Empresa, team y usuario super-administrador que crea DatabaseSeeder. Las
-    | credenciales vienen del .env para no guardarlas en el repositorio.
+    | Empresa, team y usuario super-administrador que crea DatabaseSeeder. Los datos
+    | van fijos aquí (decisión del proyecto). La contraseña inicial es el número de
+    | documento: por eso al entrar la primera vez el sistema obliga a cambiarla
+    | (users.must_change_password). El seeder nunca vuelve a poner esta contraseña
+    | si el usuario ya existe.
     |
     */
 
     'seed' => [
-        'company' => env('SEED_COMPANY_NAME', 'Panthera'),
-        'team' => env('SEED_TEAM_NAME', 'Desarrollo'),
+        'company' => 'Panthera',
+        'team' => 'Desarrollo',
         'admin' => [
-            'full_name' => env('SEED_ADMIN_NAME', 'David Torres'),
-            'email' => env('SEED_ADMIN_EMAIL'),
-            'password' => env('SEED_ADMIN_PASSWORD'),
+            'full_name' => 'David Torres',
+            'email' => 'david.torres@pantherahub.com',
+            'document_type' => 'cc',
+            'document_number' => '1093225188',
+            'password' => '1093225188',
         ],
     ],
 
@@ -77,6 +82,18 @@ return [
             'forms.view', 'forms.create', 'forms.update', 'forms.delete',
             'activity.view',
         ],
+        // Persona que trabaja en los proyectos de sus teams: ve el proyecto y su tablero,
+        // crea y mueve tareas, comenta y sube archivos. No borra tareas, no administra el
+        // proyecto (estados, áreas, grupos) ni ve proyectos de otros teams (sin view-all).
+        'usuario' => [
+            'projects.view',
+            'status.view', 'areas.view', 'groups.view',
+            'tasks.view', 'tasks.create', 'tasks.update',
+            'comments.view', 'comments.create', 'comments.update',
+            'files.view', 'files.create',
+            'forms.view',
+            'activity.view',
+        ],
         'cliente' => [
             'projects.view', 'tasks.view',
             'comments.view', 'comments.create',
@@ -91,6 +108,10 @@ return [
     */
 
     'per_page' => (int) env('ARENA_PER_PAGE', 15),
+
+    // Cuántos proyectos "más trabajados" (actividad más reciente en sus tareas) muestra el
+    // submenú "Proyectos" del menú lateral; el resto, en "Ver todos".
+    'nav_projects_limit' => (int) env('ARENA_NAV_PROJECTS_LIMIT', 5),
 
     /*
     |--------------------------------------------------------------------------
@@ -243,18 +264,46 @@ return [
     |--------------------------------------------------------------------------
     |
     | onboarding_steps: pasos del asistente en orden (el pago con Efipay, cuando
-    | llegue, será un paso más en esta lista). temporary_company_name: nombre con el
-    | que nace la empresa al registrarse (:name = nombre de la persona); el paso 1 lo
-    | cambia. invitations.expire_days: días que dura un enlace de invitación.
+    | llegue, será un paso más en esta lista). "profile" y "company" no se pueden
+    | saltar. El registro solo pide correo y contraseña: nombre, documento y foto se
+    | piden en "profile" (después de verificar el correo). temporary_company_name:
+    | nombre con el que nace la empresa al registrarse (:name = parte del correo antes
+    | de la @); el paso "company" lo cambia. invitations.expire_days: días que dura un enlace de invitación.
     | invitations.throttle: intentos por minuto por IP al abrir/aceptar invitaciones.
     |
     */
 
-    'onboarding_steps' => ['company', 'teams', 'users', 'projects'],
+    'onboarding_steps' => ['profile', 'company', 'teams', 'users', 'projects'],
 
     'temporary_company_name' => 'Empresa de :name',
 
+    /*
+    | Códigos de un solo uso que llegan por correo (verificar correo y restablecer
+    | contraseña; App\Actions\Auth\OneTimeCode): largo, minutos que duran y cuántos
+    | intentos fallidos se permiten antes de pedir uno nuevo.
+    */
+
+    'one_time_codes' => [
+        'length' => 6,
+        'expire_minutes' => (int) env('ARENA_EMAIL_CODE_EXPIRE_MINUTES', 15),
+        'max_attempts' => 5,
+    ],
+
+    /*
+    | Correos: colores de la identidad visual en hex (los clientes de correo no
+    | entienden oklch). brand = índigo-500, accent = ámbar-700, brand_soft = índigo-50.
+    */
+
+    'mail' => [
+        'brand_color' => '#2258e5',
+        'brand_dark' => '#000431',
+        'brand_soft' => '#ebf6ff',
+        'accent_color' => '#c75800',
+    ],
+
     'invitations' => [
+        // Código que llega en el correo (letras y números, sin enlaces con token).
+        'code_length' => 8,
         'expire_days' => (int) env('ARENA_INVITATIONS_EXPIRE_DAYS', 7),
         'throttle' => (int) env('ARENA_INVITATIONS_THROTTLE', 10),
     ],

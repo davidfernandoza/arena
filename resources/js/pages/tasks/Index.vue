@@ -20,6 +20,7 @@ import AreaController from '@/actions/App/Http/Controllers/AreaController';
 import PreferenceController from '@/actions/App/Http/Controllers/PreferenceController';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import EntityName from '@/components/common/EntityName.vue';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import DataTable from '@/components/common/DataTable.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
@@ -185,7 +186,14 @@ const selectClass =
     <div class="flex flex-col gap-4 p-4 lg:flex-row">
         <aside class="flex shrink-0 flex-col gap-3 lg:w-60">
             <div class="flex items-center justify-between">
-                <h2 class="truncate font-semibold">{{ project.name }}</h2>
+                <h2 class="min-w-0 font-semibold">
+                    <EntityName
+                        kind="project"
+                        :name="project.name"
+                        :avatar="project.avatar"
+                        size="size-6"
+                    />
+                </h2>
                 <Link
                     v-if="can('projects.update')"
                     :href="ProjectController.show(project.id)"

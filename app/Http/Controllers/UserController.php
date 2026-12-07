@@ -54,7 +54,7 @@ class UserController extends Controller
         $users = User::query()
             ->visibleTo($actor)
             ->when($request->boolean('trashed'), fn ($query) => $query->onlyTrashed())
-            ->with(['company:id,name', 'roles:id,name', 'teams:id,name'])
+            ->with(['company:id,name', 'roles:id,name', 'teams:id,name,id_avatar_file'])
             ->search($request->string('search')->toString(), ['full_name', 'email'])
             ->latest('id')
             ->paginate(Config::integer('arena.per_page'))
@@ -71,7 +71,7 @@ class UserController extends Controller
             'invitations' => fn () => $actor->can('users.create')
                 ? InvitationResource::collection(
                     Invitation::query()->pending()
-                        ->with(['role:id,name', 'teams:id,name', 'company:id,name'])
+                        ->with(['role:id,name', 'teams:id,name,id_avatar_file', 'company:id,name'])
                         ->latest('id')->limit(Config::integer('arena.per_page'))->get(),
                 )
                 : [],
@@ -103,7 +103,7 @@ class UserController extends Controller
     {
         DB::transaction(function () use ($request): void {
             $user = new User([
-                ...$request->safe()->only(['full_name', 'email', 'password']),
+                ...$request->safe()->only(['full_name', 'document_type', 'document_number', 'email', 'password']),
                 'id_company' => $request->companyId(),
             ]);
             $user->email_verified_at = now();
@@ -140,7 +140,7 @@ class UserController extends Controller
     {
         DB::transaction(function () use ($request, $user): void {
             $user->fill([
-                ...$request->safe()->only(['full_name', 'email']),
+                ...$request->safe()->only(['full_name', 'document_type', 'document_number', 'email']),
                 'id_company' => $request->companyId(),
             ]);
 

@@ -6,6 +6,7 @@
 import { router } from '@inertiajs/vue3';
 import { Mail, X } from '@lucide/vue';
 import InvitationController from '@/actions/App/Http/Controllers/InvitationController';
+import EntityName from '@/components/common/EntityName.vue';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,7 +44,16 @@ function resend(invitation: InvitationRow): void {
                 <p class="text-xs text-muted-foreground">
                     {{ invitation.role }}
                     <template v-if="invitation.teams?.length">
-                        · {{ invitation.teams.join(', ') }}
+                        ·
+                        <EntityName
+                            v-for="team in invitation.teams"
+                            :key="team.id"
+                            kind="team"
+                            :name="team.name"
+                            :avatar="team.avatar"
+                            size="size-4"
+                            class="mr-2"
+                        />
                     </template>
                     <template v-if="showCompany && invitation.company">
                         · {{ invitation.company }}

@@ -8,9 +8,14 @@ export type CompanyRow = Company & {
     teams_count?: number;
 };
 
+/** Proyecto o team con su miniatura (EntityName). */
+export type AvatarRef = { id: number; name: string; avatar: string | null };
+
 export type TeamRow = {
     id: number;
     name: string;
+    /** URL del avatar del team o null. */
+    avatar: string | null;
     id_company: number;
     company?: Company;
     users: { id: number; full_name: string }[];
@@ -21,11 +26,13 @@ export type UserRow = {
     id: number;
     full_name: string;
     email: string;
+    document_type: string | null;
+    document_number: string | null;
     avatar: string | null;
     id_company: number;
     company?: Company;
     roles: { id: number; name: string }[];
-    teams: { id: number; name: string }[];
+    teams: AvatarRef[];
     deleted_at: string | null;
 };
 
@@ -48,10 +55,12 @@ export type RoleRow = {
 export type ProjectRow = {
     id: number;
     name: string;
+    /** URL del avatar del proyecto o null. */
+    avatar: string | null;
     id_company: number;
     company?: Company;
     /** leader: nombre del líder del team (solo en la configuración del proyecto). */
-    teams: { id: number; name: string; leader: string | null }[];
+    teams: (AvatarRef & { leader: string | null })[];
     tasks_count?: number;
 };
 
@@ -270,7 +279,7 @@ export type InvitationRow = {
     full_name: string;
     email: string;
     role?: string;
-    teams?: string[];
+    teams?: AvatarRef[];
     company?: string;
     is_expired: boolean;
     expires_at: string;

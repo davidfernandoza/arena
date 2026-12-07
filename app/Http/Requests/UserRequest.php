@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Concerns\DocumentValidationRules;
 use App\Concerns\PasswordValidationRules;
 use App\Http\Requests\Concerns\AuthorizesCreateOrUpdate;
 use App\Http\Requests\Concerns\ResolvesCompany;
@@ -19,13 +20,15 @@ use Illuminate\Validation\Validator;
 /**
  * Crear y editar usuarios desde la administración.
  * - La contraseña inicial la escribe el admin (reglas de Fortify); al editar es opcional.
+ * - Documento (tipo + número) obligatorio y sin repetir. La contraseña inicial SÍ puede
+ *   ser el documento: así la persona queda obligada a cambiarla al entrar.
  * - Solo un usuario de plataforma asigna roles que incluyen companies.view-all.
  * - Los teams deben ser de la misma empresa del usuario.
  * - No se puede quitar el rol super-administrador al último usuario que lo tiene.
  */
 class UserRequest extends FormRequest
 {
-    use AuthorizesCreateOrUpdate, PasswordValidationRules, ResolvesCompany;
+    use AuthorizesCreateOrUpdate, DocumentValidationRules, PasswordValidationRules, ResolvesCompany;
 
     protected function prepareForValidation(): void
     {
@@ -49,6 +52,7 @@ class UserRequest extends FormRequest
         return [
             'id_company' => $this->companyRules(),
             'full_name' => ['required', 'string', 'max:255'],
+            ...$this->documentRules($this->input('document_type'), $user?->id),
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($user?->id)],
             'password' => $password,
             'roles' => ['array'],
@@ -115,6 +119,7 @@ class UserRequest extends FormRequest
         return [
             'id_company' => 'empresa',
             'full_name' => 'nombre completo',
+            ...$this->documentAttributes(),
             'email' => 'correo electrónico',
             'password' => 'contraseña',
             'roles' => 'roles',

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Company;
 use App\Models\File;
+use App\Models\Project;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -33,7 +35,7 @@ class ProfileImageTest extends TestCase
 
         $this->actingAs($user)->patch(route('profile.update'), [
             'full_name' => $user->full_name,
-            'email' => $user->email,
+            'email' => $user->email, 'document_type' => 'cc', 'document_number' => $user->document_number,
             'avatar' => UploadedFile::fake()->image('yo.png', 512, 512),
         ])->assertSessionHasNoErrors();
 
@@ -43,7 +45,7 @@ class ProfileImageTest extends TestCase
 
         $this->actingAs($user)->patch(route('profile.update'), [
             'full_name' => $user->full_name,
-            'email' => $user->email,
+            'email' => $user->email, 'document_type' => 'cc', 'document_number' => $user->document_number,
             'avatar' => UploadedFile::fake()->image('yo2.png', 512, 512),
         ])->assertSessionHasNoErrors();
 
@@ -53,7 +55,7 @@ class ProfileImageTest extends TestCase
 
         $this->actingAs($user)->patch(route('profile.update'), [
             'full_name' => $user->full_name,
-            'email' => $user->email,
+            'email' => $user->email, 'document_type' => 'cc', 'document_number' => $user->document_number,
             'remove_avatar' => '1',
         ])->assertSessionHasNoErrors();
 
@@ -65,12 +67,12 @@ class ProfileImageTest extends TestCase
     {
         $user = $this->companyAdmin();
         $this->actingAs($user)->patch(route('profile.update'), [
-            'full_name' => $user->full_name, 'email' => $user->email,
+            'full_name' => $user->full_name, 'email' => $user->email, 'document_type' => 'cc', 'document_number' => $user->document_number,
             'avatar' => UploadedFile::fake()->image('yo.png', 512, 512),
         ]);
         $fileId = $user->fresh()->id_avatar_file;
 
-        $this->actingAs($user)->patch(route('profile.update'), ['full_name' => 'Otro nombre', 'email' => $user->email])
+        $this->actingAs($user)->patch(route('profile.update'), ['full_name' => 'Otro nombre', 'email' => $user->email, 'document_type' => 'cc', 'document_number' => $user->document_number])
             ->assertSessionHasNoErrors();
 
         $this->assertSame($fileId, $user->fresh()->id_avatar_file);
@@ -82,7 +84,7 @@ class ProfileImageTest extends TestCase
 
         foreach ([UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf'), UploadedFile::fake()->create('logo.svg', 1, 'image/svg+xml')] as $file) {
             $this->actingAs($user)->patch(route('profile.update'), [
-                'full_name' => $user->full_name, 'email' => $user->email, 'avatar' => $file,
+                'full_name' => $user->full_name, 'email' => $user->email, 'document_type' => 'cc', 'document_number' => $user->document_number, 'avatar' => $file,
             ])->assertSessionHasErrors('avatar');
         }
 
@@ -93,7 +95,7 @@ class ProfileImageTest extends TestCase
     {
         $owner = $this->companyAdmin();
         $this->actingAs($owner)->patch(route('profile.update'), [
-            'full_name' => $owner->full_name, 'email' => $owner->email,
+            'full_name' => $owner->full_name, 'email' => $owner->email, 'document_type' => 'cc', 'document_number' => $owner->document_number,
             'avatar' => UploadedFile::fake()->image('yo.png', 512, 512),
         ]);
         $owner->refresh();
@@ -126,17 +128,48 @@ class ProfileImageTest extends TestCase
         $this->actingAs($this->companyAdmin())->get((string) $company->logoUrl())->assertNotFound();
     }
 
-    public function test_owner_uploads_logo_in_onboarding_step_one(): void
+    public function test_owner_uploads_logo_in_onboarding_company_step(): void
     {
         $company = Company::factory()->create();
         $owner = $this->companyAdmin($company);
-        $company->forceFill(['id_owner' => $owner->id])->save();
+        // Ya guardó "Tus datos" (paso 1): está en el paso de la empresa.
+        $company->forceFill(['id_owner' => $owner->id, 'onboarding_step' => 2])->save();
 
         $this->actingAs($owner)->put(route('onboarding.company'), [
             'name' => 'Acme',
             'logo' => UploadedFile::fake()->image('logo.jpg', 800, 800),
-        ])->assertRedirect(route('onboarding.show', ['step' => 2]));
+        ])->assertRedirect(route('onboarding.show', ['step' => 3]));
 
         $this->assertNotNull($company->fresh()->id_logo_file);
+    }
+
+    public function test_project_and_team_avatars_are_saved_removed_and_only_visible_in_the_company(): void
+    {
+        $admin = $this->companyAdmin();
+
+        $this->actingAs($admin)->post(route('teams.store'), [
+            'name' => 'Diseño',
+            'avatar' => UploadedFile::fake()->image('team.png', 512, 512),
+        ])->assertSessionHasNoErrors();
+        $team = Team::query()->where('name', 'Diseño')->sole();
+        $this->assertNotNull($team->id_avatar_file);
+
+        $this->actingAs($admin)->post(route('projects.store'), [
+            'name' => 'Arena',
+            'teams' => [$team->id],
+            'avatar' => UploadedFile::fake()->image('proyecto.png', 512, 512),
+        ])->assertSessionHasNoErrors();
+        $project = Project::query()->where('name', 'Arena')->sole();
+        $this->assertNotNull($project->id_avatar_file);
+
+        $this->actingAs($admin)->get((string) $project->avatarUrl())->assertOk();
+        $this->actingAs($admin)->get((string) $team->avatarUrl())->assertOk();
+        $this->actingAs($this->companyAdmin())->get((string) $project->avatarUrl())->assertNotFound();
+        $this->actingAs($this->companyAdmin())->get((string) $team->avatarUrl())->assertNotFound();
+
+        $this->actingAs($admin)->put(route('projects.update', $project), [
+            'name' => 'Arena', 'teams' => [$team->id], 'remove_avatar' => '1',
+        ])->assertSessionHasNoErrors();
+        $this->assertNull($project->fresh()->id_avatar_file);
     }
 }

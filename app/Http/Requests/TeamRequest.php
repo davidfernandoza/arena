@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\ResolvesCompany;
 use App\Models\Team;
 use App\Models\User;
 use App\Rules\SameCompany;
+use App\Support\FileRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,6 +31,8 @@ class TeamRequest extends FormRequest
             'users.*' => ['integer', 'distinct', SameCompany::exists(User::class, $this->companyId())],
             // Un solo líder y debe ser uno de los miembros elegidos.
             'id_leader' => ['nullable', 'integer', Rule::in(array_map('intval', (array) $this->input('users', [])))],
+            // Avatar opcional del team (ya viene recortado en cuadrado desde el navegador).
+            ...FileRules::image('avatar'),
         ];
     }
 
@@ -38,7 +41,7 @@ class TeamRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['id_company' => 'empresa', 'name' => 'nombre', 'users' => 'miembros', 'users.*' => 'miembro', 'id_leader' => 'líder'];
+        return ['id_company' => 'empresa', 'name' => 'nombre', 'users' => 'miembros', 'users.*' => 'miembro', 'id_leader' => 'líder', 'avatar' => 'imagen del team'];
     }
 
     /**

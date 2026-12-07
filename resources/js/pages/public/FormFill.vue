@@ -5,7 +5,8 @@
 import { Form, Head } from '@inertiajs/vue3';
 import { CheckCircle2, Lock } from '@lucide/vue';
 import PublicFormController from '@/actions/App/Http/Controllers/PublicFormController';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import AppLogoMark from '@/components/AppLogoMark.vue';
+import AppWordmark from '@/components/AppWordmark.vue';
 import RichTextView from '@/components/editor/RichTextView.vue';
 import FormFieldInput from '@/components/forms/FormFieldInput.vue';
 import InputError from '@/components/InputError.vue';
@@ -39,9 +40,9 @@ const fieldError = (
 
     <div class="min-h-screen bg-muted/40 px-4 py-10">
         <main class="mx-auto flex max-w-2xl flex-col gap-6">
-            <div class="flex items-center gap-2 text-muted-foreground">
-                <AppLogoIcon class="size-6 fill-current" />
-                <span class="text-sm font-medium">Arena</span>
+            <div class="flex items-center gap-2">
+                <AppLogoMark class="size-7" />
+                <AppWordmark class="text-lg" />
             </div>
 
             <section

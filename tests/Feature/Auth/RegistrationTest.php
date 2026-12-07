@@ -31,7 +31,6 @@ class RegistrationTest extends TestCase
     public function test_new_users_can_register()
     {
         $response = $this->post(route('register.store'), [
-            'full_name' => 'Test User',
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -44,7 +43,6 @@ class RegistrationTest extends TestCase
     public function test_registration_creates_company_with_temporary_name_and_admin_role(): void
     {
         $this->post(route('register.store'), [
-            'full_name' => 'Ana Pérez',
             'email' => 'ana@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -53,7 +51,10 @@ class RegistrationTest extends TestCase
         $user = User::query()->where('email', 'ana@example.com')->sole();
         $company = $user->company;
 
-        $this->assertSame('Empresa de Ana Pérez', $company->name);
+        // Solo correo y contraseña: nombre temporal = parte del correo; sin documento aún.
+        $this->assertSame('Empresa de ana', $company->name);
+        $this->assertSame('ana', $user->full_name);
+        $this->assertNull($user->document_number);
         $this->assertSame($user->id, $company->id_owner);
         $this->assertSame(1, $company->onboarding_step);
         $this->assertNull($company->onboarded_at);
@@ -65,7 +66,6 @@ class RegistrationTest extends TestCase
     public function test_unverified_owner_must_verify_email_before_onboarding(): void
     {
         $this->post(route('register.store'), [
-            'full_name' => 'Ana Pérez',
             'email' => 'ana@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',

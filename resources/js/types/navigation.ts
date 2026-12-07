@@ -13,4 +13,15 @@ export type NavItem = {
     isActive?: boolean;
     /** Permiso requerido para mostrar el item (ej. "teams.view"). */
     permission?: string;
+    /** Submenú desplegable (ej. los proyectos de la persona). */
+    children?: NavSubItem[];
+};
+
+export type NavSubItem = {
+    title: string;
+    href: NonNullable<InertiaLinkProps['href']>;
+    /** Si viene, se muestra una miniatura (imagen o este ícono por defecto). */
+    icon?: LucideIcon;
+    /** URL de la imagen de la miniatura (ej. avatar del proyecto). */
+    avatar?: string | null;
 };

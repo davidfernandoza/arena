@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
-import { Crown, Pencil, Plus, Trash2 } from '@lucide/vue';
+import { Crown, Pencil, Plus, Trash2, UsersRound } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import TeamController from '@/actions/App/Http/Controllers/TeamController';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import DataTable from '@/components/common/DataTable.vue';
+import EntityAvatar from '@/components/common/EntityAvatar.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
+import ImageCropField from '@/components/common/ImageCropField.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import SelectField from '@/components/common/SelectField.vue';
 import Heading from '@/components/Heading.vue';
@@ -92,6 +94,17 @@ const memberOptions = computed(() =>
                     <Plus /> Nuevo team
                 </Button>
             </template>
+            <template #cell-name="{ row }">
+                <span class="flex items-center gap-2 font-medium">
+                    <EntityAvatar
+                        :src="row.avatar"
+                        :name="row.name"
+                        :icon="UsersRound"
+                        size="size-7"
+                    />
+                    {{ row.name }}
+                </span>
+            </template>
             <template #cell-users="{ row }">
                 <span class="text-muted-foreground">
                     {{
@@ -155,6 +168,19 @@ const memberOptions = computed(() =>
                     :options="companyOptions"
                 />
                 <InputError :message="errors.id_company" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label>Imagen del team (opcional)</Label>
+                <ImageCropField
+                    :key="editing?.avatar ?? 'sin-imagen'"
+                    name="avatar"
+                    shape="square"
+                    :icon="UsersRound"
+                    :current="editing?.avatar ?? null"
+                    :fallback="editing?.name ?? ''"
+                />
+                <InputError :message="errors.avatar" />
             </div>
 
             <div class="grid gap-2">

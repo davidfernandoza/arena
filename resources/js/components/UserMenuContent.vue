@@ -32,8 +32,12 @@ defineProps<Props>();
     <DropdownMenuSeparator />
     <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true">
-            <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
-                <Settings class="mr-2 h-4 w-4" />
+            <Link
+                class="flex w-full cursor-pointer items-center gap-2"
+                :href="edit()"
+                prefetch
+            >
+                <Settings class="size-4" />
                 Configuración
             </Link>
         </DropdownMenuItem>
@@ -41,13 +45,13 @@ defineProps<Props>();
     <DropdownMenuSeparator />
     <DropdownMenuItem :as-child="true">
         <Link
-            class="block w-full cursor-pointer"
+            class="flex w-full cursor-pointer items-center gap-2"
             :href="logout()"
             @click="handleLogout"
             as="button"
             data-test="logout-button"
         >
-            <LogOut class="mr-2 h-4 w-4" />
+            <LogOut class="size-4" />
             Cerrar sesión
         </Link>
     </DropdownMenuItem>

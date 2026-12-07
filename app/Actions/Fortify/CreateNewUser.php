@@ -19,19 +19,21 @@ class CreateNewUser implements CreatesNewUsers
 
     /**
      * Qué hace (simple):
-     * - Registro público: crea la cuenta y una empresa nueva de la que la persona queda
-     *   como administradora. La empresa nace con un nombre temporal que se cambia en el
-     *   paso 1 del asistente.
+     * - Registro público: crea la cuenta solo con correo y contraseña, y una empresa nueva
+     *   de la que la persona queda como administradora. Nombre, documento y foto se piden
+     *   después de verificar el correo (paso "profile" del asistente); la empresa nace
+     *   con un nombre temporal que se cambia en el paso "company".
      *
      * Paso a paso:
-     * - Valida nombre, correo y contraseña.
+     * - Valida correo (único) y contraseña (segura y confirmada).
+     * - Usa la parte del correo antes de la @ como nombre temporal de la persona.
      * - Crea la empresa con nombre temporal (único) y el asistente en el paso 1.
-     * - Crea el usuario en esa empresa (sin verificar: Fortify le manda el correo).
+     * - Crea el usuario en esa empresa (sin verificar: se le envía el código).
      * - Le asigna el rol de compañía "administrador".
      * - Marca a la persona como dueña de la empresa (solo el dueño ve el asistente).
      *
      * Parámetros:
-     * - $input: datos del formulario de registro (full_name, email, password, password_confirmation).
+     * - $input: datos del formulario de registro (email, password, password_confirmation).
      *
      * Retorna:
      * - User: la cuenta creada (Fortify inicia sesión con ella).
@@ -48,16 +50,19 @@ class CreateNewUser implements CreatesNewUsers
     public function create(array $input): User
     {
         Validator::make($input, [
-            ...$this->profileRules(),
+            'email' => $this->emailRules(),
             'password' => $this->passwordRules(),
-        ])->validate();
+        ], [], ['email' => 'correo electrónico', 'password' => 'contraseña'])->validate();
 
-        return DB::transaction(function () use ($input): User {
-            $company = Company::create(['name' => $this->temporaryCompanyName($input['full_name'])]);
+        // Nombre temporal hasta el paso "profile" del asistente.
+        $temporaryName = Str::limit(Str::before($input['email'], '@'), 255, '');
+
+        return DB::transaction(function () use ($input, $temporaryName): User {
+            $company = Company::create(['name' => $this->temporaryCompanyName($temporaryName)]);
 
             $user = User::create([
                 'id_company' => $company->id,
-                'full_name' => $input['full_name'],
+                'full_name' => $temporaryName,
                 'email' => $input['email'],
                 'password' => $input['password'],
             ]);

@@ -18,21 +18,23 @@ class AcceptInvitation
 
     /**
      * Qué hace (simple):
-     * - Crea el usuario de la invitación con la contraseña que eligió, su rol y sus teams.
-     *   Toca seguridad: crea cuentas a partir de un enlace.
+     * - Crea el usuario de la invitación con su documento, la contraseña que eligió, su rol
+     *   y sus teams.
+     *   Toca seguridad: crea cuentas a partir de una invitación.
      *
      * Paso a paso:
-     * - Busca la invitación del enlace y revisa que siga sirviendo (no vencida, no
+     * - Vuelve a buscar la invitación (ya validada con correo + código) y revisa que siga sirviendo (no vencida, no
      *   aceptada, no cancelada, empresa activa, rol de compañía).
      * - La bloquea en la transacción para que dos clics seguidos no creen dos cuentas.
      * - Si el correo ya tiene cuenta, se detiene con un error.
-     * - Crea el usuario con el correo ya verificado (el enlace demuestra que es suyo).
+     * - Crea el usuario con el correo ya verificado (el código llegó a ese correo).
      * - Le da el rol y los teams de la invitación (solo teams que siguen en esa empresa).
      * - Marca la invitación como aceptada.
      *
      * Parámetros:
-     * - $token: token en claro del enlace.
-     * - $password: contraseña elegida (ya validada).
+     * - $invitationId: invitación que se validó con correo + código (guardada en la sesión).
+     * - $account: datos validados que escribe el invitado: password, document_type y
+     *   document_number.
      * - $avatar: foto de perfil opcional (ya validada; ReplaceImage ignora lo que no sea archivo).
      *
      * Retorna:
@@ -42,16 +44,18 @@ class AcceptInvitation
      * - InvitationAcceptController::store(): terminar el registro del invitado.
      *
      * A quién llama este método y para qué:
-     * - Invitation::findUsable(): valida el enlace.
+     * - Invitation::findUsableById(): revisa que siga vigente.
      * - User::assignRole() / syncPivot(): rol y teams.
      * - ReplaceImage::handle(): foto de perfil (opcional).
      *
+     * @param  array{password: string, document_type: string, document_number: string}  $account
+     *
      * @throws ValidationException si la invitación ya no sirve o el correo ya tiene cuenta.
      */
-    public function handle(string $token, string $password, mixed $avatar = null): User
+    public function handle(int $invitationId, array $account, mixed $avatar = null): User
     {
-        return DB::transaction(function () use ($token, $password, $avatar): User {
-            $invitation = Invitation::findUsable($token);
+        return DB::transaction(function () use ($invitationId, $account, $avatar): User {
+            $invitation = Invitation::findUsableById($invitationId);
 
             $locked = $invitation === null ? null : Invitation::query()
                 ->withoutGlobalScope(CompanyScope::class)
@@ -72,7 +76,9 @@ class AcceptInvitation
                 'id_company' => $invitation->id_company,
                 'full_name' => $invitation->full_name,
                 'email' => $invitation->email,
-                'password' => $password,
+                'document_type' => $account['document_type'],
+                'document_number' => $account['document_number'],
+                'password' => $account['password'],
             ]);
             $user->email_verified_at = now();
             $user->save();

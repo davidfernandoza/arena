@@ -8,6 +8,7 @@ use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Date;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesUsersWithRoles;
@@ -30,6 +31,47 @@ class DashboardTest extends TestCase
 
         $response = $this->get(route('dashboard'));
         $response->assertOk();
+    }
+
+    public function test_dashboard_shows_the_roles_of_the_user(): void
+    {
+        $admin = $this->companyAdmin();
+
+        $this->withoutVite()->actingAs($admin)->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('auth.user.roles', [Config::string('arena.company_admin_role')]));
+    }
+
+    public function test_sidebar_submenu_lists_only_projects_of_my_teams(): void
+    {
+        $admin = $this->companyAdmin();
+        $worker = User::factory()->create(['id_company' => $admin->id_company])->assignRole('usuario');
+        $team = Team::factory()->create(['id_company' => $admin->id_company]);
+        $team->syncPivot($team->users(), [$worker->id]);
+
+        $mine = app(CreateProject::class)->handle($admin->id_company, 'Mío', [$team->id]);
+        app(CreateProject::class)->handle($admin->id_company, 'Ajeno', []);
+
+        $this->withoutVite()->actingAs($worker)->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('navProjects', [['id' => $mine->id, 'name' => 'Mío', 'avatar' => null]]));
+    }
+
+    public function test_sidebar_submenu_shows_the_five_most_worked_projects(): void
+    {
+        $admin = $this->companyAdmin();
+        // 6 proyectos; el índice mayor tiene la tarea más reciente. El "Sin tareas" va al final.
+        foreach (range(1, 6) as $i) {
+            Date::setTestNow("2026-12-0{$i} 10:00:00");
+            $project = app(CreateProject::class)->handle($admin->id_company, "P{$i}", []);
+            Task::factory()->create(['id_project' => $project->id, 'id_status' => $project->statuses()->first()->id]);
+        }
+        Date::setTestNow('2026-12-09 10:00:00');
+        app(CreateProject::class)->handle($admin->id_company, 'Sin tareas', []);
+
+        $this->withoutVite()->actingAs($admin)->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where(
+                'navProjects',
+                fn ($rows) => collect($rows)->pluck('name')->all() === ['P6', 'P5', 'P4', 'P3', 'P2'],
+            ));
     }
 
     public function test_shows_my_open_tasks_counters_and_current_sprint(): void

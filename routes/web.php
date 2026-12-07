@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AreaController;
+use App\Http\Controllers\Auth\PasswordResetCodeController;
+use App\Http\Controllers\Auth\VerifyEmailCodeController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CompanyAreaController;
 use App\Http\Controllers\CompanyController;
@@ -36,10 +38,29 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::get('f/{uuid}', [PublicFormController::class, 'show'])->whereUuid('uuid')->name('forms.fill');
 Route::post('f/{uuid}', [PublicFormController::class, 'submit'])->whereUuid('uuid')->middleware('throttle:forms-public')->name('forms.submit');
 
-// Aceptar invitación (sin sesión). El token va en la URL; throttle para no probar tokens a lo loco.
+// Aceptar invitación (sin sesión) con correo + código del correo; sin tokens en la URL.
+// Throttle para no probar códigos a lo loco.
 Route::middleware(['guest', 'throttle:invitations'])->group(function () {
-    Route::get('invitations/accept/{token}', [InvitationAcceptController::class, 'show'])->name('invitations.accept');
-    Route::post('invitations/accept/{token}', [InvitationAcceptController::class, 'store'])->name('invitations.accept.store');
+    Route::get('invitations/accept', [InvitationAcceptController::class, 'show'])->name('invitations.accept');
+    Route::post('invitations/accept/code', [InvitationAcceptController::class, 'verify'])->name('invitations.accept.verify');
+    Route::post('invitations/accept', [InvitationAcceptController::class, 'store'])->name('invitations.accept.store');
+});
+
+// Verificar el correo con el código que llega por email (reemplaza el enlace).
+// Throttle "verification-code" (FortifyServiceProvider): máx. 6 intentos por minuto por usuario.
+Route::post('email/verify-code', [VerifyEmailCodeController::class, 'store'])
+    ->middleware(['auth', 'throttle:verification-code'])
+    ->name('verification.code');
+
+// Restablecer contraseña con un código por correo (reemplaza resetPasswords de Fortify,
+// mismos nombres de ruta). Sin enlaces con token.
+Route::middleware('guest')->group(function () {
+    Route::get('forgot-password', [PasswordResetCodeController::class, 'create'])->name('password.request');
+    Route::post('forgot-password', [PasswordResetCodeController::class, 'send'])
+        ->middleware('throttle:password-reset')->name('password.email');
+    Route::get('reset-password', [PasswordResetCodeController::class, 'edit'])->name('password.reset');
+    Route::post('reset-password', [PasswordResetCodeController::class, 'update'])
+        ->middleware('throttle:password-reset')->name('password.update');
 });
 
 // Foto de perfil y logo (bloque V). Sin "verified"/"onboarding": se ven también dentro
@@ -47,6 +68,8 @@ Route::middleware(['guest', 'throttle:invitations'])->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('users/{user}/avatar', [ProfileImageController::class, 'avatar'])->name('users.avatar');
     Route::get('companies/{company}/logo', [ProfileImageController::class, 'logo'])->name('companies.logo');
+    Route::get('projects/{project}/avatar', [ProfileImageController::class, 'projectAvatar'])->name('projects.avatar');
+    Route::get('teams/{team}/avatar', [ProfileImageController::class, 'teamAvatar'])->name('teams.avatar');
 });
 
 Route::middleware(['auth', 'verified', 'onboarding'])->group(function () {
@@ -54,6 +77,7 @@ Route::middleware(['auth', 'verified', 'onboarding'])->group(function () {
 
     // Asistente de empresa nueva (solo el dueño, hasta terminarlo).
     Route::get('onboarding', [OnboardingController::class, 'show'])->name('onboarding.show');
+    Route::put('onboarding/profile', [OnboardingController::class, 'updateProfile'])->name('onboarding.profile');
     Route::put('onboarding/company', [OnboardingController::class, 'updateCompany'])->name('onboarding.company');
     Route::post('onboarding/next', [OnboardingController::class, 'next'])->name('onboarding.next');
     Route::post('onboarding/finish', [OnboardingController::class, 'finish'])->name('onboarding.finish');

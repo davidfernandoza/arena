@@ -19,6 +19,9 @@ const { getInitials } = useInitials();
 const showAvatar = computed(
     () => props.user.avatar && props.user.avatar !== '',
 );
+
+// Roles de la persona separados por coma (vienen en auth.user.roles).
+const roleLabel = computed(() => (props.user.roles ?? []).join(', '));
 </script>
 
 <template>
@@ -28,13 +31,21 @@ const showAvatar = computed(
             :src="user.avatar!"
             :alt="user.full_name"
         />
-        <AvatarFallback class="rounded-lg text-black dark:text-white">
+        <AvatarFallback
+            class="rounded-lg bg-secondary text-secondary-foreground"
+        >
             {{ getInitials(user.full_name) }}
         </AvatarFallback>
     </Avatar>
 
     <div class="grid flex-1 text-left text-sm leading-tight">
         <span class="truncate font-medium">{{ user.full_name }}</span>
+        <!-- Rol(es) debajo del nombre, en el color de marca. -->
+        <span
+            v-if="roleLabel"
+            class="truncate text-xs font-medium text-primary first-letter:uppercase"
+            >{{ roleLabel }}</span
+        >
         <span v-if="showEmail" class="truncate text-xs text-muted-foreground">{{
             user.email
         }}</span>

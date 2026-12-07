@@ -7,6 +7,7 @@
  */
 import { ChevronDown, ChevronRight, Plus } from '@lucide/vue';
 import { computed } from 'vue';
+import EntityName from '@/components/common/EntityName.vue';
 import UserAvatar from '@/components/common/UserAvatar.vue';
 import PriorityBadge from '@/components/tasks/PriorityBadge.vue';
 import { taskColumnLabels } from '@/components/tasks/taskColumns';
@@ -55,12 +56,12 @@ const groupNames = computed(
             ),
         ),
 );
-const teamNames = computed(
-    () =>
-        new Map(
-            props.teamOptions.map((team) => [team.value, team.label] as const),
-        ),
+// Teams de una tarea con su avatar (columna Teams).
+const teamsById = computed(
+    () => new Map(props.teamOptions.map((team) => [team.value, team] as const)),
 );
+const teamsOf = (ids: number[]): SelectOption[] =>
+    ids.flatMap((id) => teamsById.value.get(id) ?? []);
 const taskNames = computed(
     () =>
         new Map(
@@ -227,9 +228,18 @@ const names = (ids: number[], map: Map<number, string>): string =>
                                 <span v-else-if="column === 'groups'">{{
                                     names(task.groups, groupNames)
                                 }}</span>
-                                <span v-else-if="column === 'teams'">{{
-                                    names(task.teams, teamNames)
-                                }}</span>
+                                <span
+                                    v-else-if="column === 'teams'"
+                                    class="flex flex-wrap gap-x-2 gap-y-1"
+                                >
+                                    <EntityName
+                                        v-for="team in teamsOf(task.teams)"
+                                        :key="team.value"
+                                        kind="team"
+                                        :name="team.label"
+                                        :avatar="team.avatar"
+                                    />
+                                </span>
                                 <span v-else-if="column === 'dependencies'">{{
                                     names(task.dependencies, taskNames)
                                 }}</span>

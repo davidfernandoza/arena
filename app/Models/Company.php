@@ -111,6 +111,33 @@ class Company extends Model
 
     /**
      * Qué hace (simple):
+     * - Devuelve el número (1, 2, 3...) de un paso del asistente por su nombre, para no
+     *   escribir números fijos en el código (el orden vive en config).
+     *
+     * Paso a paso:
+     * - Busca el nombre en config('arena.onboarding_steps') y suma 1 a su posición.
+     *
+     * Parámetros:
+     * - $name: nombre del paso (profile, company, teams, users, projects).
+     *
+     * Retorna:
+     * - int: número del paso (1 = el primero).
+     *
+     * Quién llama a este método y para qué:
+     * - OnboardingController: saber a qué paso avanzar y cuáles no se pueden saltar.
+     *
+     * A quién llama este método y para qué:
+     * - Config::array(): lista de pasos.
+     */
+    public static function onboardingStepNumber(string $name): int
+    {
+        $index = array_search($name, array_values(Config::array('arena.onboarding_steps')), true);
+
+        return $index === false ? 1 : $index + 1;
+    }
+
+    /**
+     * Qué hace (simple):
      * - Devuelve el usuario que registró la empresa por la página pública (dueño).
      *
      * Paso a paso:

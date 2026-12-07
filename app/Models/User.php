@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Actions\Auth\OneTimeCode;
+use App\Enums\DocumentType;
 use App\Enums\NotificationEvent;
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\Searchable;
 use App\Models\Concerns\SyncsSoftDeletePivots;
+use App\Notifications\VerifyEmailCodeNotification;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -19,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -30,6 +34,9 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int|null $id_avatar_file
  * @property array<string, mixed>|null $preferences
  * @property string $full_name
+ * @property DocumentType|null $document_type
+ * @property string|null $document_number
+ * @property bool $must_change_password
  * @property string $email
  * @property CarbonImmutable|null $email_verified_at
  * @property string $password
@@ -41,7 +48,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
  */
-#[Fillable(['id_company', 'full_name', 'email', 'password'])]
+#[Fillable(['id_company', 'full_name', 'document_type', 'document_number', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -60,7 +67,73 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'preferences' => 'array',
+            'document_type' => DocumentType::class,
+            'must_change_password' => 'boolean',
         ];
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Cada vez que se guarda el usuario revisa si su contraseña es igual a su número
+     *   de documento y lo marca en must_change_password. Toca seguridad (contraseñas).
+     *
+     * Paso a paso:
+     * - Solo revisa si cambió la contraseña o el número de documento (bcrypt es lento;
+     *   así no se calcula en cada guardado).
+     * - Sin documento la marca queda en false.
+     * - Con documento compara el número contra el hash (el cast "hashed" cifra la
+     *   contraseña apenas se asigna).
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - void: registra el evento "saving" del modelo.
+     *
+     * Quién llama a este método y para qué:
+     * - Eloquent al iniciar el modelo: así seeder, registro, invitación, administración,
+     *   cambio y recuperación de contraseña quedan cubiertos sin repetir código.
+     *
+     * A quién llama este método y para qué:
+     * - Hash::check(): saber si la contraseña es el número de documento.
+     */
+    /**
+     * Qué hace (simple):
+     * - Envía al correo un código para verificarlo (reemplaza el enlace de Laravel).
+     *   Toca seguridad: confirma que la persona es dueña del correo.
+     *
+     * Paso a paso:
+     * - Crea un código nuevo (invalida el anterior).
+     * - Envía VerifyEmailCodeNotification con el código.
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - void: envía el correo.
+     *
+     * Quién llama a este método y para qué:
+     * - Laravel al registrarse (evento Registered) y Fortify al tocar "Reenviar código".
+     *
+     * A quién llama este método y para qué:
+     * - OneTimeCode::issue(): genera y guarda el código (propósito VERIFY_EMAIL).
+     * - notify(): envía el correo.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailCodeNotification(app(OneTimeCode::class)->issue(OneTimeCode::VERIFY_EMAIL, $this)));
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if (! $user->isDirty(['password', 'document_number'])) {
+                return;
+            }
+
+            $user->must_change_password = $user->document_number !== null
+                && Hash::check($user->document_number, $user->password);
+        });
     }
 
     /**

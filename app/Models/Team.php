@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasAvatar;
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\Searchable;
 use App\Models\Concerns\SyncsSoftDeletePivots;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property int $id_company
  * @property string $name
+ * @property int|null $id_avatar_file
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
@@ -26,7 +28,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Team extends Model
 {
     /** @use HasFactory<TeamFactory> */
-    use BelongsToCompany, HasFactory, RecordsActivity, Searchable, SoftDeletes, SyncsSoftDeletePivots;
+    use BelongsToCompany, HasAvatar, HasFactory, RecordsActivity, Searchable, SoftDeletes, SyncsSoftDeletePivots;
 
     /**
      * Qué hace (simple):

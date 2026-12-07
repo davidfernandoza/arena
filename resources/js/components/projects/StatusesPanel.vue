@@ -112,7 +112,7 @@ const action = computed(() =>
                 <InputError :message="errors.name" />
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-2 items-start gap-4">
                 <div class="grid gap-2">
                     <Label for="status-color">Color</Label>
                     <Input

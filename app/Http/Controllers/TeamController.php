@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Files\ReplaceImage;
 use App\Actions\Notifications\NotifyProjectEvent;
 use App\Enums\NotificationEvent;
 use App\Http\Requests\TeamRequest;
@@ -63,24 +64,32 @@ class TeamController extends Controller
         ]);
     }
 
-    public function store(TeamRequest $request): RedirectResponse
+    public function store(TeamRequest $request, ReplaceImage $replaceImage): RedirectResponse
     {
-        DB::transaction(function () use ($request): void {
+        $team = DB::transaction(function () use ($request): Team {
             $team = Team::create([...$request->safe()->only('name'), 'id_company' => $request->companyId()]);
             $this->syncMembers($team, $request);
             $team->setLeader($request->filled('id_leader') ? $request->integer('id_leader') : null);
+
+            return $team;
         });
+
+        // Avatar opcional del team.
+        $replaceImage->handle($team, 'id_avatar_file', $request->file('avatar'));
 
         return $this->backWithSuccess('Team creado.');
     }
 
-    public function update(TeamRequest $request, Team $team): RedirectResponse
+    public function update(TeamRequest $request, Team $team, ReplaceImage $replaceImage): RedirectResponse
     {
         DB::transaction(function () use ($request, $team): void {
             $team->update([...$request->safe()->only('name'), 'id_company' => $request->companyId()]);
             $this->syncMembers($team, $request);
             $team->setLeader($request->filled('id_leader') ? $request->integer('id_leader') : null);
         });
+
+        // Avatar: nuevo, quitado (remove_avatar) o sin cambios.
+        $replaceImage->handle($team, 'id_avatar_file', $request->file('avatar'), $request->boolean('remove_avatar'));
 
         return $this->backWithSuccess('Team actualizado.');
     }

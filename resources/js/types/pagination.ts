@@ -24,7 +24,7 @@ export type SelectOption = {
     company_id?: number | null;
     /** Solo en opciones de teams: nombre del líder del team (o null). */
     leader?: string | null;
-    /** Solo en opciones de personas: URL de la foto (o null). */
+    /** Opciones de personas, proyectos o teams: URL de la imagen (o null). */
     avatar?: string | null;
 };
 

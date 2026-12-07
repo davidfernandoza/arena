@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\NotificationEvent;
 use App\Models\User;
+use App\Support\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -100,19 +101,16 @@ class ArenaNotification extends Notification implements ShouldQueue
     }
 
     /**
-     * Correo simple en español con botón al lugar del aviso.
+     * Correo en español con la plantilla de Arena (HTML + texto) y botón al lugar del aviso.
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)
-            ->subject($this->event->label().($this->projectName ? " · {$this->projectName}" : ''))
-            ->greeting(__('notifications.mail_greeting', ['name' => $notifiable instanceof User ? $notifiable->full_name : '']))
-            ->line($this->message);
-
-        if ($this->url !== null) {
-            $mail->action(__('notifications.mail_action'), $this->url);
-        }
-
-        return $mail->line(__('notifications.mail_footer'));
+        return BrandedMail::make($this->event->label().($this->projectName ? " · {$this->projectName}" : ''), [
+            'preheader' => $this->message,
+            'greeting' => __('notifications.mail_greeting', ['name' => $notifiable instanceof User ? $notifiable->full_name : '']),
+            'intro' => [$this->message],
+            'action' => $this->url === null ? null : ['text' => __('notifications.mail_action'), 'url' => $this->url],
+            'outro' => [__('notifications.mail_footer')],
+        ]);
     }
 }

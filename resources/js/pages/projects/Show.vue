@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Crown, ListTodo, Pencil, Trash2 } from '@lucide/vue';
+import { Crown, FolderKanban, ListTodo, Pencil, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import EntityName from '@/components/common/EntityName.vue';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
+import EntityAvatar from '@/components/common/EntityAvatar.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
+import ImageCropField from '@/components/common/ImageCropField.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -76,10 +79,19 @@ const teamChoices = computed(() =>
         <ProjectTabs :project-id="project.id" current="settings" />
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="flex flex-col gap-2">
-                <Heading
-                    :title="project.name"
-                    description="Configuración del proyecto"
-                />
+                <div class="flex items-center gap-3">
+                    <EntityAvatar
+                        :src="project.avatar"
+                        :name="project.name"
+                        :icon="FolderKanban"
+                        size="size-12"
+                    />
+                    <Heading
+                        :title="project.name"
+                        description="Configuración del proyecto"
+                        class="mb-0!"
+                    />
+                </div>
                 <div class="flex flex-wrap gap-1">
                     <Badge
                         v-for="team in project.teams"
@@ -91,7 +103,12 @@ const teamChoices = computed(() =>
                                 : 'Team sin líder'
                         "
                     >
-                        {{ team.name }}
+                        <EntityName
+                            kind="team"
+                            :name="team.name"
+                            :avatar="team.avatar"
+                            size="size-4"
+                        />
                         <template v-if="team.leader">
                             · <Crown class="size-3" /> {{ team.leader }}
                         </template>
@@ -168,6 +185,19 @@ const teamChoices = computed(() =>
             @success="editOpen = false"
         >
             <div class="grid gap-2">
+                <Label>Imagen del proyecto (opcional)</Label>
+                <ImageCropField
+                    :key="project.avatar ?? 'sin-imagen'"
+                    name="avatar"
+                    shape="square"
+                    :icon="FolderKanban"
+                    :current="project.avatar"
+                    :fallback="project.name"
+                />
+                <InputError :message="errors.avatar" />
+            </div>
+
+            <div class="grid gap-2">
                 <Label for="project-name">Nombre</Label>
                 <Input
                     id="project-name"
@@ -184,6 +214,7 @@ const teamChoices = computed(() =>
                     v-model="teams"
                     name="teams"
                     :options="teamChoices"
+                    avatar-kind="team"
                     placeholder="Elegir teams"
                 />
                 <TeamLeaders :selected="teams" :options="teamChoices" />

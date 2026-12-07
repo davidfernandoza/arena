@@ -2,6 +2,7 @@
 
 return [
     'steps' => [
+        'profile' => 'Tus datos',
         'company' => 'Empresa',
         'teams' => 'Teams',
         'users' => 'Usuarios',

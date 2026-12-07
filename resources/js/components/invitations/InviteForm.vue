@@ -105,6 +105,7 @@ function onSuccess(): void {
                 v-model="teams"
                 name="teams"
                 :options="teamChoices"
+                avatar-kind="team"
                 placeholder="Elegir teams"
             />
             <InputError :message="errors.teams ?? errors['teams.0']" />

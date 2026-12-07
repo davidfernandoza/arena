@@ -428,6 +428,7 @@ const fieldClass =
                                     v-model="teams"
                                     ghost
                                     :options="teamOptions"
+                                    avatar-kind="team"
                                     placeholder="Sin teams"
                                     @close="
                                         canEdit

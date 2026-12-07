@@ -3,8 +3,10 @@ import { Form, Head, Link, router } from '@inertiajs/vue3';
 import { Pencil, Plus, RotateCcw, Send, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import UserController from '@/actions/App/Http/Controllers/UserController';
+import EntityName from '@/components/common/EntityName.vue';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import DataTable from '@/components/common/DataTable.vue';
+import DocumentFields from '@/components/common/DocumentFields.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import SelectField from '@/components/common/SelectField.vue';
@@ -141,9 +143,17 @@ function restore(user: UserRow): void {
                 </div>
             </template>
             <template #cell-teams="{ row }">
-                <span class="text-muted-foreground">{{
-                    row.teams.map((team) => team.name).join(', ')
-                }}</span>
+                <span
+                    class="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
+                >
+                    <EntityName
+                        v-for="team in row.teams"
+                        :key="team.id"
+                        kind="team"
+                        :name="team.name"
+                        :avatar="team.avatar"
+                    />
+                </span>
             </template>
             <template #cell-company="{ row }">{{ row.company?.name }}</template>
             <template #actions="{ row }">
@@ -247,6 +257,12 @@ function restore(user: UserRow): void {
                 <InputError :message="errors.full_name" />
             </div>
 
+            <DocumentFields
+                :errors="errors"
+                :default-type="editing?.document_type"
+                :default-number="editing?.document_number"
+            />
+
             <div class="grid gap-2">
                 <Label for="email">Correo electrónico</Label>
                 <Input
@@ -265,6 +281,10 @@ function restore(user: UserRow): void {
                         ? 'Nueva contraseña (opcional)'
                         : 'Contraseña inicial'
                 }}</Label>
+                <p class="text-xs text-muted-foreground">
+                    Si usas el número de documento, la persona deberá cambiarla
+                    al entrar.
+                </p>
                 <PasswordInput
                     id="password"
                     name="password"
@@ -301,6 +321,7 @@ function restore(user: UserRow): void {
                     v-model="teams"
                     name="teams"
                     :options="teamChoices"
+                    avatar-kind="team"
                     placeholder="Elegir teams"
                 />
                 <InputError :message="errors.teams ?? errors['teams.0']" />

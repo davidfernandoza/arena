@@ -24,5 +24,7 @@ withDefaults(defineProps<Props>(), {
         <p v-if="description" class="text-sm text-muted-foreground">
             {{ description }}
         </p>
+        <!-- Contenido opcional debajo de la descripción (ej. roles en el inicio). -->
+        <slot />
     </header>
 </template>

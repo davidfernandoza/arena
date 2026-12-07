@@ -121,17 +121,6 @@ const columns = [
             @success="close"
         >
             <div class="grid gap-2">
-                <Label for="name">Nombre</Label>
-                <Input
-                    id="name"
-                    name="name"
-                    :default-value="editing?.name"
-                    required
-                />
-                <InputError :message="errors.name" />
-            </div>
-
-            <div class="grid gap-2">
                 <Label>Logo (opcional)</Label>
                 <ImageCropField
                     name="logo"
@@ -140,6 +129,17 @@ const columns = [
                     :fallback="editing?.name ?? ''"
                 />
                 <InputError :message="errors.logo" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="name">Nombre</Label>
+                <Input
+                    id="name"
+                    name="name"
+                    :default-value="editing?.name"
+                    required
+                />
+                <InputError :message="errors.name" />
             </div>
 
             <div class="grid gap-2">

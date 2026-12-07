@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Invitación pendiente para las listas (Usuarios y asistente). Nunca incluye el token.
+ * Invitación pendiente para las listas (Usuarios y asistente). Nunca incluye el código.
  *
  * @mixin Invitation
  */
@@ -23,7 +23,7 @@ class InvitationResource extends JsonResource
             'full_name' => $this->full_name,
             'email' => $this->email,
             'role' => $this->whenLoaded('role', fn () => $this->role->name),
-            'teams' => $this->whenLoaded('teams', fn () => $this->teams->pluck('name')),
+            'teams' => $this->whenLoaded('teams', fn () => $this->teams->map->toAvatarRef()),
             'company' => $this->whenLoaded('company', fn () => $this->company->name),
             'is_expired' => $this->expires_at->isPast(),
             'expires_at' => $this->expires_at->toIso8601String(),

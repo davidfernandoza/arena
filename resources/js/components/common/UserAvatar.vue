@@ -25,7 +25,9 @@ const { getInitials } = useInitials();
             :src="user.avatar"
             :alt="user.full_name"
         />
-        <AvatarFallback class="rounded-full text-[0.7em]">
+        <AvatarFallback
+            class="rounded-full bg-secondary text-[0.7em] font-semibold text-secondary-foreground"
+        >
             {{ getInitials(user.full_name) }}
         </AvatarFallback>
     </Avatar>

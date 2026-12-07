@@ -164,7 +164,8 @@ return [
         // Registro público deshabilitado: los usuarios los crea un administrador
         // porque cada usuario debe pertenecer a una empresa (users.id_company).
         Features::registration(),
-        Features::resetPasswords(),
+        // resetPasswords desactivado: Arena restablece la contraseña con un código por correo
+        // (Auth/PasswordResetCodeController), sin enlaces con token.
         Features::emailVerification(),
         Features::twoFactorAuthentication([
             'confirm' => true,

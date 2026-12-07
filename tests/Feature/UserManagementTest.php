@@ -24,6 +24,8 @@ class UserManagementTest extends TestCase
             'email' => 'ana@example.com',
             'password' => 'password-segura',
             'password_confirmation' => 'password-segura',
+            'document_type' => 'cc',
+            'document_number' => '1000000002',
             ...$overrides,
         ];
     }

@@ -16,6 +16,7 @@ class DashboardController extends Controller
 {
     public function __invoke(#[CurrentUser] User $actor, BuildDashboard $buildDashboard): Response
     {
+        // Los roles llegan en auth.user.roles (HandleInertiaRequests).
         return Inertia::render('Dashboard', $buildDashboard->handle($actor));
     }
 }

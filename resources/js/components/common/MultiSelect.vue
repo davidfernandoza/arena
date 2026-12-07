@@ -4,9 +4,11 @@
  * Funciona con el componente <Form> de Inertia: genera inputs ocultos "name[]".
  * Se cierra con "Listo", clic afuera o Esc. Emite "close" al cerrarse (para guardar
  * en el lugar, bloque 0.1).
+ * Con avatarKind (project/team) cada opción se ve con su miniatura (EntityName).
  */
 import { Check, ChevronsUpDown, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import EntityName from '@/components/common/EntityName.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,12 +34,15 @@ const props = withDefaults(
         emptyText?: string;
         /** Se ve como texto (nombres elegidos) en vez de botón con etiquetas (detalle de tarea). */
         ghost?: boolean;
+        /** Si las opciones son proyectos o teams: muestra su avatar junto al nombre. */
+        avatarKind?: 'project' | 'team';
     }>(),
     {
         name: undefined,
         placeholder: 'Seleccionar...',
         emptyText: 'Sin resultados.',
         ghost: false,
+        avatarKind: undefined,
     },
 );
 
@@ -82,7 +87,19 @@ function toggle(value: number): void {
                     :class="{ 'h-auto min-h-8 px-2 py-1 text-left': ghost }"
                 >
                     <span
-                        v-if="ghost"
+                        v-if="ghost && avatarKind && selectedOptions.length"
+                        class="flex flex-wrap gap-x-3 gap-y-1"
+                    >
+                        <EntityName
+                            v-for="option in selectedOptions"
+                            :key="option.value"
+                            :kind="avatarKind"
+                            :name="option.label"
+                            :avatar="option.avatar"
+                        />
+                    </span>
+                    <span
+                        v-else-if="ghost"
                         class="whitespace-normal"
                         :class="{ 'text-muted-foreground': !selected.length }"
                     >
@@ -127,7 +144,13 @@ function toggle(value: number): void {
                                             : 'opacity-0'
                                     "
                                 />
-                                {{ option.label }}
+                                <EntityName
+                                    v-if="avatarKind"
+                                    :kind="avatarKind"
+                                    :name="option.label"
+                                    :avatar="option.avatar"
+                                />
+                                <template v-else>{{ option.label }}</template>
                             </CommandItem>
                         </CommandGroup>
                     </CommandList>
@@ -154,7 +177,14 @@ function toggle(value: number): void {
                 :key="option.value"
                 variant="secondary"
             >
-                {{ option.label }}
+                <EntityName
+                    v-if="avatarKind"
+                    :kind="avatarKind"
+                    :name="option.label"
+                    :avatar="option.avatar"
+                    size="size-4"
+                />
+                <template v-else>{{ option.label }}</template>
                 <button
                     type="button"
                     class="ml-1 rounded-full hover:text-destructive"

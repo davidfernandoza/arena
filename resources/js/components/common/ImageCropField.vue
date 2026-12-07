@@ -7,7 +7,15 @@
  * El servidor vuelve a validar todo (tipo real, extensión, tamaño, medidas).
  */
 import { usePage } from '@inertiajs/vue3';
-import { ImageUp, Trash2, ZoomIn, ZoomOut } from '@lucide/vue';
+import {
+    Building2,
+    ImageUp,
+    Trash2,
+    UserRound,
+    ZoomIn,
+    ZoomOut,
+} from '@lucide/vue';
+import type { LucideIcon } from '@lucide/vue';
 import Cropper from 'cropperjs';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { Button } from '@/components/ui/button';
@@ -19,7 +27,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useInitials } from '@/composables/useInitials';
 
 const props = withDefaults(
     defineProps<{
@@ -27,16 +34,17 @@ const props = withDefaults(
         name: string;
         /** Imagen actual (URL) o null. */
         current?: string | null;
-        /** Texto para las iniciales cuando no hay imagen. */
+        /** Nombre de la persona o empresa (texto accesible del avatar por defecto). */
         fallback?: string;
         /** Circular (foto de perfil) o cuadrada con bordes redondeados (logo). */
         shape?: 'circle' | 'square';
+        /** Ícono por defecto sin imagen (si no se pasa: persona en círculo, empresa en cuadrado). */
+        icon?: LucideIcon;
     }>(),
-    { current: null, fallback: '', shape: 'circle' },
+    { current: null, fallback: '', shape: 'circle', icon: undefined },
 );
 
 const size = usePage().props.imageRules?.size ?? 512;
-const { getInitials } = useInitials();
 
 const picker = ref<HTMLInputElement | null>(null);
 const output = ref<HTMLInputElement | null>(null);
@@ -183,7 +191,7 @@ onBeforeUnmount(() => {
         <div
             :class="[
                 rounded,
-                'flex size-16 shrink-0 items-center justify-center overflow-hidden border bg-muted text-sm font-medium',
+                'flex size-16 shrink-0 items-center justify-center overflow-hidden border bg-secondary text-sm font-medium',
             ]"
         >
             <img
@@ -192,7 +200,13 @@ onBeforeUnmount(() => {
                 alt="Imagen actual"
                 class="size-full object-cover"
             />
-            <span v-else>{{ getInitials(fallback) }}</span>
+            <!-- Sin imagen: avatar por defecto (persona o empresa, según la forma). -->
+            <component
+                :is="icon ?? (shape === 'circle' ? UserRound : Building2)"
+                v-else
+                class="size-1/2 text-brand-500 dark:text-brand-300"
+                :aria-label="fallback || 'Sin imagen'"
+            />
         </div>
 
         <div class="flex flex-wrap gap-2">

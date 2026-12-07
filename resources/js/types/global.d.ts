@@ -31,6 +31,10 @@ declare module '@inertiajs/core' {
             };
             /** Foto de perfil y logo: lado del cuadrado recortado (px). */
             imageRules: { size: number };
+            /** Submenú "Proyectos": proyectos que la persona puede ver. */
+            navProjects: { id: number; name: string; avatar: string | null }[];
+            /** Tipos de documento de identificación (enum DocumentType). */
+            documentTypes: { value: string; label: string }[];
             /** Campanita (bloque A): avisos sin leer. */
             unreadNotifications: number;
             sidebarOpen: boolean;

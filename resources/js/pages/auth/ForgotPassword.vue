@@ -13,7 +13,7 @@ defineOptions({
     layout: {
         title: 'Recuperar contraseña',
         description:
-            'Ingresa tu correo para recibir un enlace de restablecimiento de contraseña',
+            'Escribe tu correo y te enviaremos un código para elegir una contraseña nueva.',
     },
 });
 
@@ -54,7 +54,7 @@ defineProps<{
                     data-test="email-password-reset-link-button"
                 >
                     <Spinner v-if="processing" />
-                    Enviar enlace de restablecimiento
+                    Enviar código
                 </Button>
             </div>
         </Form>

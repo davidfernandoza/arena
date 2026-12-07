@@ -19,12 +19,14 @@ class UserResource extends JsonResource
         return [
             'id' => $this->id,
             'full_name' => $this->full_name,
+            'document_type' => $this->document_type,
+            'document_number' => $this->document_number,
             'email' => $this->email,
             'avatar' => $this->avatarUrl(),
             'id_company' => $this->id_company,
             'company' => new CompanyResource($this->whenLoaded('company')),
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->map->only(['id', 'name'])),
-            'teams' => $this->whenLoaded('teams', fn () => $this->teams->map->only(['id', 'name'])),
+            'teams' => $this->whenLoaded('teams', fn () => $this->teams->map->toAvatarRef()),
             'deleted_at' => $this->deleted_at,
         ];
     }

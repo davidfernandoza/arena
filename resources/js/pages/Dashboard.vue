@@ -3,11 +3,12 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { AlarmClock, CalendarClock, CircleAlert, ListTodo } from '@lucide/vue';
 import { computed } from 'vue';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import EntityName from '@/components/common/EntityName.vue';
 import Heading from '@/components/Heading.vue';
 import PriorityBadge from '@/components/tasks/PriorityBadge.vue';
 import { Badge } from '@/components/ui/badge';
 import { dashboard } from '@/routes';
-import type { TaskPriority } from '@/types';
+import type { AvatarRef, TaskPriority } from '@/types';
 
 type DashboardTask = {
     id: number;
@@ -17,14 +18,14 @@ type DashboardTask = {
     end_date: string | null;
     is_overdue: boolean;
     is_due_soon: boolean;
-    project: { id: number; name: string } | null;
+    project: AvatarRef | null;
     status: { name: string; color: string } | null;
 };
 
 type DashboardSprint = {
     id: number;
     name: string;
-    project: { id: number; name: string } | null;
+    project: AvatarRef | null;
     start_date: string | null;
     end_date: string | null;
     days_left: number | null;
@@ -47,6 +48,7 @@ defineOptions({
 
 const page = usePage();
 const firstName = computed(() => page.props.auth.user.full_name.split(' ')[0]);
+const roles = computed(() => page.props.auth.user.roles ?? []);
 
 const progress = (sprint: DashboardSprint): number => {
     const total = sprint.open_count + sprint.closed_count;
@@ -62,7 +64,24 @@ const progress = (sprint: DashboardSprint): number => {
         <Heading
             :title="`Hola, ${firstName}`"
             description="Esto es lo que tienes pendiente."
-        />
+        >
+            <div
+                v-if="roles.length"
+                class="flex flex-wrap items-center gap-1.5 pt-2"
+                aria-label="Tus roles"
+            >
+                <span class="text-xs text-muted-foreground">{{
+                    roles.length > 1 ? 'Tus roles:' : 'Tu rol:'
+                }}</span>
+                <Badge
+                    v-for="role in roles"
+                    :key="role"
+                    variant="secondary"
+                    class="capitalize"
+                    >{{ role }}</Badge
+                >
+            </div>
+        </Heading>
 
         <section class="grid gap-4 sm:grid-cols-3" aria-label="Resumen">
             <div class="flex items-center gap-4 rounded-xl border p-4">
@@ -115,9 +134,13 @@ const progress = (sprint: DashboardSprint): number => {
                             <span class="min-w-0 flex-1 truncate font-medium">{{
                                 task.name
                             }}</span>
-                            <span class="text-xs text-muted-foreground">{{
-                                task.project.name
-                            }}</span>
+                            <EntityName
+                                kind="project"
+                                :name="task.project.name"
+                                :avatar="task.project.avatar"
+                                size="size-4"
+                                class="text-xs text-muted-foreground"
+                            />
                             <span
                                 v-if="task.status"
                                 class="inline-flex items-center gap-1 text-xs"
@@ -175,9 +198,14 @@ const progress = (sprint: DashboardSprint): number => {
                 >
                     <div class="flex items-center justify-between gap-2">
                         <span class="font-medium">{{ sprint.name }}</span>
-                        <span class="text-xs text-muted-foreground">{{
-                            sprint.project?.name
-                        }}</span>
+                        <EntityName
+                            v-if="sprint.project"
+                            kind="project"
+                            :name="sprint.project.name"
+                            :avatar="sprint.project.avatar"
+                            size="size-4"
+                            class="text-xs text-muted-foreground"
+                        />
                     </div>
                     <p class="text-xs text-muted-foreground">
                         {{ sprint.start_date }} → {{ sprint.end_date }}

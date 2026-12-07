@@ -58,7 +58,7 @@ class BuildDashboard
                 'due_soon' => $mine()->whereBetween('end_date', [$today, $today->addDays($soonDays)->endOfDay()])->count(),
             ],
             'tasks' => $mine()
-                ->with(['project:id,name', 'status:id,name,color'])
+                ->with(['project:id,name,id_avatar_file', 'status:id,name,color'])
                 ->orderByRaw('end_date is null')
                 ->orderBy('end_date')
                 ->latest('id')
@@ -72,7 +72,7 @@ class BuildDashboard
                     'end_date' => $task->end_date?->toDateString(),
                     'is_overdue' => $task->end_date !== null && $task->end_date->lessThan($today),
                     'is_due_soon' => $task->end_date !== null && $task->end_date->betweenIncluded($today, $today->addDays($soonDays)->endOfDay()),
-                    'project' => $task->project?->only(['id', 'name']),
+                    'project' => $task->project?->toAvatarRef(),
                     'status' => $task->status?->only(['name', 'color']),
                 ])
                 ->all(),
@@ -109,7 +109,7 @@ class BuildDashboard
         $areas = Area::query()
             ->where('type', AreaType::Sprint)
             ->whereIn('id_project', Project::query()->visibleTo($user)->select('id'))
-            ->with('project:id,name')
+            ->with('project:id,name,id_avatar_file')
             ->get();
 
         $closed = fn (Builder $tasks) => $tasks->whereHas('status', fn (Builder $status) => $status->where('is_closed', true));
@@ -130,7 +130,7 @@ class BuildDashboard
             return [
                 'id' => $sprint->id,
                 'name' => $sprint->name,
-                'project' => $area->project?->only(['id', 'name']),
+                'project' => $area->project?->toAvatarRef(),
                 'start_date' => $sprint->start_date?->toDateString(),
                 'end_date' => $sprint->end_date?->toDateString(),
                 'days_left' => $sprint->end_date !== null ? max(0, (int) ceil(Date::now()->diffInDays($sprint->end_date, false))) : null,

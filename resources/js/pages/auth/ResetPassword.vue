@@ -1,63 +1,88 @@
 <script setup lang="ts">
+/**
+ * Restablecer contraseña con el código que llegó al correo (sin enlaces con token).
+ * El correo viene de la sesión (pantalla anterior) y no se puede cambiar aquí.
+ */
 import { Form, Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import {
+    InputOTP,
+    InputOTPGroup,
+    InputOTPSlot,
+} from '@/components/ui/input-otp';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { update } from '@/routes/password';
+import { email as sendCode, request, update } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Restablecer contraseña',
-        description: 'Ingresa tu nueva contraseña a continuación',
+        title: 'Elige una contraseña nueva',
+        description: 'Escribe el código que te enviamos y tu contraseña nueva.',
     },
 });
 
-const props = defineProps<{
-    token: string;
+defineProps<{
     email: string;
+    status?: string;
+    codeLength: number;
+    expireMinutes: number;
     passwordRules: string;
 }>();
 
-const inputEmail = ref(props.email);
+const code = ref('');
 </script>
 
 <template>
     <Head title="Restablecer contraseña" />
 
-    <Form
-        v-bind="update.form()"
-        :transform="(data) => ({ ...data, token, email })"
-        :reset-on-success="['password', 'password_confirmation']"
-        v-slot="{ errors, processing }"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Correo electrónico</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    autocomplete="email"
-                    v-model="inputEmail"
-                    class="mt-1 block w-full"
-                    readonly
-                />
-                <InputError :message="errors.email" class="mt-2" />
+    <div class="flex flex-col gap-6">
+        <p class="text-center text-sm text-muted-foreground">
+            Si <strong class="text-foreground">{{ email }}</strong> tiene una
+            cuenta, le enviamos un código que vence en {{ expireMinutes }}
+            minutos. Revisa también la carpeta de spam.
+        </p>
+
+        <Form
+            v-bind="update.form()"
+            :reset-on-error="['password', 'password_confirmation']"
+            @error="(errors) => errors.code && (code = '')"
+            v-slot="{ errors, processing }"
+            class="grid gap-6"
+        >
+            <div class="grid justify-items-center gap-2">
+                <Label for="code">Código</Label>
+                <input type="hidden" name="code" :value="code" />
+                <InputOTP
+                    id="code"
+                    v-model="code"
+                    :maxlength="codeLength"
+                    :disabled="processing"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    autofocus
+                >
+                    <InputOTPGroup>
+                        <InputOTPSlot
+                            v-for="index in codeLength"
+                            :key="index"
+                            :index="index - 1"
+                        />
+                    </InputOTPGroup>
+                </InputOTP>
+                <InputError :message="errors.code" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="password">Contraseña</Label>
+                <Label for="password">Contraseña nueva</Label>
                 <PasswordInput
                     id="password"
                     name="password"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    autofocus
-                    placeholder="Contraseña"
+                    placeholder="Contraseña nueva"
                     :passwordrules="passwordRules"
                 />
                 <InputError :message="errors.password" />
@@ -69,7 +94,6 @@ const inputEmail = ref(props.email);
                     id="password_confirmation"
                     name="password_confirmation"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
                     placeholder="Confirmar contraseña"
                     :passwordrules="passwordRules"
                 />
@@ -78,13 +102,31 @@ const inputEmail = ref(props.email);
 
             <Button
                 type="submit"
-                class="mt-4 w-full"
-                :disabled="processing"
+                class="w-full"
+                :disabled="processing || code.length !== codeLength"
                 data-test="reset-password-button"
             >
                 <Spinner v-if="processing" />
-                Restablecer contraseña
+                Cambiar contraseña
             </Button>
-        </div>
-    </Form>
+        </Form>
+
+        <Form
+            v-bind="sendCode.form()"
+            class="flex flex-col items-center gap-2 text-center text-sm"
+            v-slot="{ processing }"
+        >
+            <input type="hidden" name="email" :value="email" />
+            <Button
+                type="submit"
+                variant="secondary"
+                class="w-full"
+                :disabled="processing"
+            >
+                <Spinner v-if="processing" />
+                Enviar un código nuevo
+            </Button>
+            <TextLink :href="request()">Usar otro correo</TextLink>
+        </Form>
+    </div>
 </template>

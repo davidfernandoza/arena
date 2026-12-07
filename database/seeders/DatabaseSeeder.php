@@ -6,7 +6,7 @@ use App\Models\Company;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use RuntimeException;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -18,14 +18,17 @@ class DatabaseSeeder extends Seeder
      *   usuario super-administrador con todos los permisos. Toca credenciales (contraseña).
      *
      * Paso a paso:
-     * - Corre RolesAndPermissionsSeeder para tener permisos y roles.
-     * - Valida que SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD existan en el .env.
+     * - Corre RolesAndPermissionsSeeder y ModelAttributesSeeder.
      * - Crea (o reutiliza) la empresa y su team.
-     * - Crea (o actualiza) el usuario super-administrador con email verificado.
+     * - Busca el super-administrador por correo; si no existe lo crea con la contraseña
+     *   inicial (igual al documento). Si ya existe NO le cambia la contraseña.
+     * - Actualiza empresa, nombre y documento; deja el correo verificado.
+     * - Calcula must_change_password a mano: WithoutModelEvents apaga el evento
+     *   "saving" del modelo User que normalmente lo calcula.
      * - Mete al usuario en el team y le asigna el rol super-administrador.
      *
      * Parámetros:
-     * - Ninguno (lee config('arena.seed'), que viene del .env).
+     * - Ninguno (lee config('arena.seed')).
      *
      * Retorna:
      * - void: guarda los registros en la base de datos.
@@ -34,8 +37,9 @@ class DatabaseSeeder extends Seeder
      * - php artisan db:seed / migrate --seed: deja el sistema listo para entrar.
      *
      * A quién llama este método y para qué:
-     * - RolesAndPermissionsSeeder::run(): crea permisos y rol.
-     * - Company::firstOrCreate() / User::updateOrCreate(): crea sin duplicar.
+     * - RolesAndPermissionsSeeder::run(): crea permisos y roles.
+     * - Company::firstOrCreate() / User::firstOrNew(): crea sin duplicar.
+     * - Hash::check(): saber si la contraseña sigue siendo el documento.
      * - User::teams()->syncWithoutDetaching(): lo agrega al team sin quitar otros.
      * - User::syncRoles(): le asigna el rol super-administrador.
      */
@@ -44,10 +48,6 @@ class DatabaseSeeder extends Seeder
         $this->call([RolesAndPermissionsSeeder::class, ModelAttributesSeeder::class]);
 
         $seed = config('arena.seed');
-
-        if (blank($seed['admin']['email']) || blank($seed['admin']['password'])) {
-            throw new RuntimeException('Define SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD en el .env antes de correr los seeders.');
-        }
 
         $company = Company::firstOrCreate(['name' => $seed['company']]);
 
@@ -58,15 +58,22 @@ class DatabaseSeeder extends Seeder
 
         $team = $company->teams()->firstOrCreate(['name' => $seed['team']]);
 
-        $admin = User::updateOrCreate(
-            ['email' => $seed['admin']['email']],
-            [
-                'id_company' => $company->id,
-                'full_name' => $seed['admin']['full_name'],
-                'password' => $seed['admin']['password'],
-                'email_verified_at' => now(),
-            ],
-        );
+        $admin = User::withTrashed()->firstOrNew(['email' => $seed['admin']['email']]);
+
+        if (! $admin->exists) {
+            $admin->password = $seed['admin']['password'];
+        }
+
+        $admin->fill([
+            'id_company' => $company->id,
+            'full_name' => $seed['admin']['full_name'],
+            'document_type' => $seed['admin']['document_type'],
+            'document_number' => $seed['admin']['document_number'],
+        ]);
+        $admin->email_verified_at ??= now();
+        $admin->deleted_at = null;
+        $admin->must_change_password = Hash::check($admin->document_number, $admin->password);
+        $admin->save();
 
         $admin->teams()->syncWithoutDetaching([$team->id]);
         $admin->syncRoles([config('arena.super_admin_role')]);

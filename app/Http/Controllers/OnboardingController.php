@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Files\ReplaceImage;
 use App\Http\Requests\OnboardingCompanyRequest;
+use App\Http\Requests\OnboardingProfileRequest;
 use App\Http\Resources\InvitationResource;
 use App\Models\Company;
 use App\Models\Invitation;
@@ -20,10 +21,12 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Asistente de la empresa nueva (solo para quien la registró, hasta que lo termine):
- * 1) nombre de la empresa, 2) teams, 3) invitar usuarios, 4) proyectos.
- * Los pasos 2 a 4 guardan con las rutas normales (teams.store, invitations.store,
- * projects.store); aquí solo se muestra el paso, se avanza y se termina.
+ * Asistente de la empresa nueva (solo para quien la registró, hasta que lo termine).
+ * Pasos en config('arena.onboarding_steps'): profile (tus datos: nombre, documento y
+ * foto), company (nombre y logo), teams, users (invitar) y projects.
+ * "profile" y "company" no se saltan. Teams, users y projects guardan con las rutas
+ * normales (teams.store, invitations.store, projects.store); aquí solo se muestra el
+ * paso, se avanza y se termina.
  */
 class OnboardingController extends Controller
 {
@@ -61,29 +64,78 @@ class OnboardingController extends Controller
         $steps = array_values(Config::array('arena.onboarding_steps'));
         $step = min(max($request->integer('step', $company->onboarding_step), 1), $company->onboarding_step, count($steps));
 
-        $teams = Team::query()->where('id_company', $company->id)->withCount('users')->orderBy('name')->get(['id', 'name']);
+        $teams = Team::query()->where('id_company', $company->id)->withCount('users')->orderBy('name')->get(['id', 'name', 'id_avatar_file']);
 
         return Inertia::render('onboarding/Index', [
             'company' => ['id' => $company->id, 'name' => $company->name, 'logo' => $company->logoUrl(), 'reached_step' => $company->onboarding_step],
+            // Paso "Tus datos": el nombre solo se precarga si ya se guardó (al registrarse es temporal).
+            'profile' => [
+                'full_name' => $actor->document_number === null ? null : $actor->full_name,
+                'document_type' => $actor->document_type?->value,
+                'document_number' => $actor->document_number,
+                'avatar' => $actor->avatarUrl(),
+            ],
             'steps' => array_map(fn ($name): array => ['key' => (string) $name, 'label' => __('onboarding.steps.'.$name)], $steps),
             'step' => $step,
-            'teams' => $teams->map(fn (Team $team): array => ['id' => $team->id, 'name' => $team->name, 'users_count' => (int) $team->getAttribute('users_count')]),
+            'teams' => $teams->map(fn (Team $team): array => [...$team->toAvatarRef(), 'users_count' => (int) $team->getAttribute('users_count')]),
             'invitations' => InvitationResource::collection(
-                Invitation::query()->where('id_company', $company->id)->pending()->with(['role:id,name', 'teams:id,name'])->latest('id')->get(),
+                Invitation::query()->where('id_company', $company->id)->pending()->with(['role:id,name', 'teams:id,name,id_avatar_file'])->latest('id')->get(),
             ),
-            'projects' => Project::query()->where('id_company', $company->id)->latest('id')->get(['id', 'name']),
+            'projects' => Project::query()->where('id_company', $company->id)->latest('id')->get(['id', 'name', 'id_avatar_file'])
+                ->map(fn (Project $project): array => $project->toAvatarRef()),
             'roleOptions' => SelectOptions::roles($actor),
-            'teamOptions' => $teams->map(fn (Team $team): array => ['value' => $team->id, 'label' => $team->name])->values(),
+            'teamOptions' => $teams->map(fn (Team $team): array => ['value' => $team->id, 'label' => $team->name, 'avatar' => $team->avatarUrl()])->values(),
         ]);
     }
 
     /**
      * Qué hace (simple):
-     * - Paso 1: cambia el nombre temporal de la empresa, guarda el logo (opcional) y pasa al paso 2.
+     * - Paso "profile": guarda nombre, documento y foto de perfil de quien registró la
+     *   empresa (el registro solo pidió correo y contraseña) y pasa al paso "company".
+     *
+     * Paso a paso:
+     * - OnboardingProfileRequest valida nombre, documento (sin repetir) y foto.
+     * - En una transacción: guarda los datos, la foto (opcional) y avanza el paso.
+     *
+     * Parámetros:
+     * - $request: full_name, document_type, document_number, avatar, remove_avatar.
+     * - $replaceImage: acción que guarda la foto.
+     * - $actor: dueño de la empresa.
+     *
+     * Retorna:
+     * - RedirectResponse: al paso "company".
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta PUT /onboarding/profile.
+     *
+     * A quién llama este método y para qué:
+     * - Company::onboardingStepNumber(): número del paso siguiente.
+     * - ReplaceImage::handle(): foto de perfil. advance(): sube el paso alcanzado.
+     */
+    public function updateProfile(OnboardingProfileRequest $request, ReplaceImage $replaceImage, #[CurrentUser] User $actor): RedirectResponse
+    {
+        $company = $this->company($actor);
+        abort_if($company === null, 403);
+
+        $next = Company::onboardingStepNumber('company');
+
+        DB::transaction(function () use ($request, $replaceImage, $actor, $company, $next): void {
+            $actor->fill($request->safe()->only(['full_name', 'document_type', 'document_number']))->save();
+            $replaceImage->handle($actor, 'id_avatar_file', $request->file('avatar'), $request->boolean('remove_avatar'));
+            $this->advance($company, $next);
+        });
+
+        return redirect()->route('onboarding.show', ['step' => $next]);
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Paso "company": cambia el nombre temporal de la empresa, guarda el logo (opcional)
+     *   y pasa al paso siguiente.
      *
      * Paso a paso:
      * - OnboardingCompanyRequest valida que sea el dueño y que el nombre no exista.
-     * - Guarda el nombre y avanza el paso alcanzado a 2 (si iba antes).
+     * - Guarda el nombre y avanza el paso alcanzado al siguiente de "company".
      * - ReplaceImage guarda o quita el logo.
      *
      * Parámetros:
@@ -92,7 +144,7 @@ class OnboardingController extends Controller
      * - $actor: dueño de la empresa.
      *
      * Retorna:
-     * - RedirectResponse: al paso 2.
+     * - RedirectResponse: al paso siguiente.
      *
      * Quién llama a este método y para qué:
      * - Ruta PUT /onboarding/company.
@@ -104,20 +156,23 @@ class OnboardingController extends Controller
     public function updateCompany(OnboardingCompanyRequest $request, ReplaceImage $replaceImage, #[CurrentUser] User $actor): RedirectResponse
     {
         $company = $this->company($actor);
-        abort_if($company === null, 403);
+        // Primero "Tus datos": no se puede llegar a la empresa sin haberlos guardado.
+        abort_if($company === null || $company->onboarding_step < Company::onboardingStepNumber('company'), 403);
 
-        DB::transaction(function () use ($request, $replaceImage, $company): void {
+        $next = Company::onboardingStepNumber('company') + 1;
+
+        DB::transaction(function () use ($request, $replaceImage, $company, $next): void {
             $company->name = $request->string('name')->toString();
-            $this->advance($company, 2);
+            $this->advance($company, $next);
             $replaceImage->handle($company, 'id_logo_file', $request->file('logo'), $request->boolean('remove_logo'));
         });
 
-        return redirect()->route('onboarding.show', ['step' => 2]);
+        return redirect()->route('onboarding.show', ['step' => $next]);
     }
 
     /**
      * Qué hace (simple):
-     * - Pasa del paso actual al siguiente (los pasos 2 a 4 se pueden dejar vacíos).
+     * - Pasa del paso actual al siguiente (teams, usuarios y proyectos se pueden dejar vacíos).
      *
      * Paso a paso:
      * - Revisa que la persona deba hacer el asistente.
@@ -139,11 +194,12 @@ class OnboardingController extends Controller
     public function next(Request $request, #[CurrentUser] User $actor): RedirectResponse
     {
         $company = $this->company($actor);
-        // El paso 1 (nombre de la empresa) no se salta: se avanza guardándolo.
-        abort_if($company === null || $company->onboarding_step < 2, 403);
+        // "profile" y "company" no se saltan: se avanza guardándolos.
+        $firstOptional = Company::onboardingStepNumber('company') + 1;
+        abort_if($company === null || $company->onboarding_step < $firstOptional, 403);
 
         $last = count(Config::array('arena.onboarding_steps'));
-        $current = min(max($request->integer('step', 1), 2), $company->onboarding_step);
+        $current = min(max($request->integer('step', 1), $firstOptional), $company->onboarding_step);
         $next = min($current + 1, $last);
 
         $this->advance($company, $next);
@@ -195,7 +251,7 @@ class OnboardingController extends Controller
      * - Company|null: la empresa, o null si no aplica.
      *
      * Quién llama a este método y para qué:
-     * - show(), updateCompany(), next(), finish().
+     * - show(), updateProfile(), updateCompany(), next(), finish().
      *
      * A quién llama este método y para qué:
      * - User::needsOnboarding() / onboardingCompany().

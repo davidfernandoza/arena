@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
-import { Plus } from '@lucide/vue';
+import { FolderKanban, Plus } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import EntityName from '@/components/common/EntityName.vue';
 import DataTable from '@/components/common/DataTable.vue';
+import EntityAvatar from '@/components/common/EntityAvatar.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
+import ImageCropField from '@/components/common/ImageCropField.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import SelectField from '@/components/common/SelectField.vue';
 import Heading from '@/components/Heading.vue';
@@ -109,18 +112,31 @@ const teamChoices = computed(() =>
             <template #cell-name="{ row }">
                 <Link
                     :href="TaskController.index(row.id)"
-                    class="font-medium hover:underline"
+                    class="flex items-center gap-2 font-medium hover:underline"
                 >
+                    <EntityAvatar
+                        :src="row.avatar"
+                        :name="row.name"
+                        :icon="FolderKanban"
+                        size="size-7"
+                    />
                     {{ row.name }}
                 </Link>
             </template>
             <template #cell-teams="{ row }">
-                <span class="text-muted-foreground">
-                    {{
-                        row.teams.map((team) => team.name).join(', ') ||
-                        'Sin teams'
-                    }}
+                <span
+                    v-if="row.teams.length"
+                    class="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
+                >
+                    <EntityName
+                        v-for="team in row.teams"
+                        :key="team.id"
+                        kind="team"
+                        :name="team.name"
+                        :avatar="team.avatar"
+                    />
                 </span>
+                <span v-else class="text-muted-foreground">Sin teams</span>
             </template>
             <template #cell-company="{ row }">{{ row.company?.name }}</template>
         </DataTable>
@@ -146,6 +162,16 @@ const teamChoices = computed(() =>
                     :options="companyOptions"
                 />
                 <InputError :message="errors.id_company" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label>Imagen del proyecto (opcional)</Label>
+                <ImageCropField
+                    name="avatar"
+                    shape="square"
+                    :icon="FolderKanban"
+                />
+                <InputError :message="errors.avatar" />
             </div>
 
             <div class="grid gap-2">
@@ -187,6 +213,7 @@ const teamChoices = computed(() =>
                     v-model="teams"
                     name="teams"
                     :options="teamChoices"
+                    avatar-kind="team"
                     placeholder="Elegir teams"
                 />
                 <p class="text-xs text-muted-foreground">

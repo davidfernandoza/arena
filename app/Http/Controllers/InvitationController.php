@@ -23,7 +23,7 @@ class InvitationController extends Controller
      * Paso a paso:
      * - InvitationRequest valida permiso, correo libre, rol de compañía y teams de la empresa.
      * - Arma la invitación con la empresa, el rol y quién invita.
-     * - SendInvitation la guarda con su token y encola el correo.
+     * - SendInvitation la guarda con su código y encola el correo.
      *
      * Parámetros:
      * - $request: full_name, email, id_role, teams (y id_company si es de plataforma).
@@ -61,7 +61,7 @@ class InvitationController extends Controller
      *
      * Paso a paso:
      * - Revisa InvitationPolicy::update (permiso, empresa y que no esté aceptada).
-     * - SendInvitation genera token nuevo y envía el correo (sin tocar los teams).
+     * - SendInvitation genera código nuevo y envía el correo (sin tocar los teams).
      *
      * Parámetros:
      * - $invitation: invitación pendiente.

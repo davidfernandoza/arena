@@ -17,8 +17,15 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
             fonts: [
+                // Identidad visual: Syne (títulos), Instrument Sans (cuerpo), JetBrains Mono.
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
+                }),
+                bunny('Syne', {
+                    weights: [600, 700, 800],
+                }),
+                bunny('JetBrains Mono', {
+                    weights: [400],
                 }),
             ],
         }),
