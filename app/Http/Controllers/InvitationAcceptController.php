@@ -11,19 +11,16 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Página pública (sin sesión) para aceptar una invitación, en dos pasos y sin tokens en
- * la URL:
- * 1) La persona escribe su correo y el código que le llegó (verify()).
- * 2) Escribe su documento, elige su contraseña y se crea su cuenta (store()).
- * Entre un paso y otro, el id de la invitación validada queda en la sesión.
- * Rutas con throttle para que no se puedan probar códigos a lo loco.
+ * Página pública para terminar el registro desde una invitación. El correo trae un botón
+ * con un enlace firmado (link()): lleva el id de la invitación y una versión de su código
+ * secreto (el código nunca se muestra ni va en la URL). link() deja la invitación validada
+ * en la sesión y store() crea la cuenta. Si el equipo ya tiene una sesión abierta, se
+ * cierra primero (closeSession()). Rutas con throttle.
  */
 class InvitationAcceptController extends Controller
 {
@@ -33,30 +30,34 @@ class InvitationAcceptController extends Controller
 
     /**
      * Qué hace (simple):
-     * - Muestra el paso 1 (correo + código) o, si ya se validó, el paso 2 (crear cuenta).
+     * - Muestra el formulario para terminar el registro si hay una invitación validada (por
+     *   el botón del correo); si no, explica que hay que usar el botón o pedir reenvío.
      *
      * Paso a paso:
-     * - Con ?cambiar=1 olvida la invitación validada (para usar otro código).
+     * - Si en este equipo hay otra sesión abierta, la cierra y recarga la página
+     *   (logoutCurrentSession()).
      * - Busca la invitación guardada en la sesión y revisa que siga vigente.
-     * - Si sirve: envía nombre, correo y empresa (solo lectura) para el paso 2.
-     * - Si no: envía invitation = null y la página muestra el paso 1.
+     * - Si sirve: envía nombre, correo y empresa (solo lectura) para el formulario.
+     * - Si no: envía invitation = null y la página muestra el aviso.
      *
      * Parámetros:
-     * - $request: sesión y "cambiar".
+     * - $request: sesión.
      *
      * Retorna:
      * - Response: página auth/AcceptInvitation.
+     * - RedirectResponse: a esta misma página, después de cerrar la sesión que estaba abierta.
      *
      * Quién llama a este método y para qué:
-     * - Ruta GET /invitations/accept (botón del correo).
+     * - Ruta GET /invitations/accept (después de link(), o si se abre la página directo).
      *
      * A quién llama este método y para qué:
      * - Invitation::findUsableById(): revisa que la invitación siga vigente.
      */
-    public function show(Request $request): Response
+    public function show(Request $request): Response|RedirectResponse
     {
-        if ($request->boolean('cambiar')) {
-            $request->session()->forget(self::SESSION_KEY);
+        // Equipo con otra sesión abierta: se cierra para que el invitado abra la suya.
+        if (Auth::check()) {
+            return $this->logoutCurrentSession($request);
         }
 
         $id = $request->session()->get(self::SESSION_KEY);
@@ -68,78 +69,31 @@ class InvitationAcceptController extends Controller
                 'email' => $invitation->email,
                 'company' => $invitation->company->name,
             ] : null,
-            'codeLength' => Config::integer('arena.invitations.code_length'),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]);
     }
 
     /**
      * Qué hace (simple):
-     * - Paso 1: revisa correo + código y, si coinciden con una invitación vigente, la
-     *   guarda en la sesión para el paso 2. Toca seguridad.
-     *
-     * Paso a paso:
-     * - Valida que vengan correo y código.
-     * - Busca la invitación con Invitation::findUsable() (correo + hash del código).
-     * - Si no hay: error genérico (no dice si el correo existe).
-     * - Si hay: regenera la sesión, guarda el id y vuelve a la página.
-     *
-     * Parámetros:
-     * - $request: email y code.
-     *
-     * Retorna:
-     * - RedirectResponse: a la página de aceptar (ahora en el paso 2).
-     *
-     * Quién llama a este método y para qué:
-     * - Ruta POST /invitations/accept/code.
-     *
-     * A quién llama este método y para qué:
-     * - Invitation::findUsable(): valida correo + código.
-     *
-     * @throws ValidationException si el código no sirve.
-     */
-    public function verify(Request $request): RedirectResponse
-    {
-        $data = $request->validate(
-            ['email' => ['required', 'string', 'email', 'max:255'], 'code' => ['required', 'string', 'max:20']],
-            [],
-            ['email' => 'correo electrónico', 'code' => 'código'],
-        );
-
-        $invitation = Invitation::findUsable($data['email'], $data['code']);
-
-        if ($invitation === null) {
-            throw ValidationException::withMessages([
-                'code' => 'El correo y el código no coinciden con una invitación vigente.',
-            ]);
-        }
-
-        $request->session()->regenerate();
-        $request->session()->put(self::SESSION_KEY, $invitation->id);
-
-        return to_route('invitations.accept');
-    }
-
-    /**
-     * Qué hace (simple):
-     * - Paso 2: crea la cuenta del invitado con su documento y contraseña e inicia su sesión.
+     * - Crea la cuenta del invitado con su nombre (puede corregirlo), documento y contraseña
+     *   e inicia su sesión.
      *   Toca seguridad: crea cuentas a partir de una invitación.
      *
      * Paso a paso:
-     * - Si en la sesión no hay invitación validada, vuelve al paso 1.
-     * - Valida documento (tipo + número sin repetir) y contraseña (mismas reglas que el
+     * - Si en la sesión no hay invitación validada, vuelve a la página (muestra el aviso).
+     * - Valida nombre, documento (tipo + número sin repetir) y contraseña (mismas reglas que el
      *   registro, con confirmación y distinta al documento).
      * - AcceptInvitation crea la cuenta (correo ya verificado), rol y teams.
      * - Limpia la sesión, inicia sesión y la regenera.
      * - Redirige al dashboard (los invitados nunca van al asistente).
      *
      * Parámetros:
-     * - $request: document_type, document_number, password, password_confirmation y
+     * - $request: full_name, document_type, document_number, password, password_confirmation y
      *   avatar (foto opcional).
      * - $acceptInvitation: acción que crea la cuenta.
      *
      * Retorna:
-     * - RedirectResponse: al dashboard con aviso, o al paso 1.
+     * - RedirectResponse: al dashboard con aviso, o a la página de aceptar.
      *
      * Quién llama a este método y para qué:
      * - Ruta POST /invitations/accept.
@@ -152,23 +106,25 @@ class InvitationAcceptController extends Controller
     {
         $id = $request->session()->get(self::SESSION_KEY);
 
-        if (! is_int($id)) {
+        // Sin invitación validada, o con otra sesión abierta (se cierra en la página).
+        if (! is_int($id) || Auth::check()) {
             return to_route('invitations.accept');
         }
 
         $account = $request->validate(
             [
+                'full_name' => ['required', 'string', 'max:255'],
                 ...$this->documentRules($request->input('document_type')),
                 'password' => $this->passwordRules($request->input('document_number')),
                 ...FileRules::image('avatar'),
             ],
             [],
-            ['password' => 'contraseña', 'avatar' => 'foto de perfil', ...$this->documentAttributes()],
+            ['full_name' => 'nombre completo', 'password' => 'contraseña', 'avatar' => 'foto de perfil', ...$this->documentAttributes()],
         );
 
         $user = $acceptInvitation->handle(
             $id,
-            Arr::only($account, ['password', 'document_type', 'document_number']),
+            Arr::only($account, ['full_name', 'password', 'document_type', 'document_number']),
             $request->file('avatar'),
         );
 
@@ -177,5 +133,116 @@ class InvitationAcceptController extends Controller
         $request->session()->regenerate();
 
         return $this->redirectWithSuccess(route('dashboard'), '¡Bienvenido a '.config('app.name').'!');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Cierra la sesión que estaba abierta en este equipo (de otra persona o de la misma)
+     *   para que el invitado pueda abrir la suya. Toca seguridad: termina una sesión.
+     *
+     * Paso a paso:
+     * - Guarda el nombre de quien tenía la sesión (para el aviso).
+     * - Cierra la sesión, invalida los datos de sesión y genera un token CSRF nuevo.
+     * - Vuelve a la página de aceptar invitación con un aviso.
+     *
+     * Parámetros:
+     * - $request: petición con la sesión abierta.
+     *
+     * Retorna:
+     * - RedirectResponse: a invitations.accept (ya sin sesión) con aviso.
+     *
+     * Quién llama a este método y para qué:
+     * - show(): al abrir el enlace de la invitación con una sesión abierta.
+     *
+     * A quién llama este método y para qué:
+     * - closeSession(): cierra la sesión y arma el aviso.
+     * - redirectWithSuccess(): vuelve a la página con el aviso.
+     */
+    private function logoutCurrentSession(Request $request): RedirectResponse
+    {
+        return $this->redirectWithSuccess(route('invitations.accept'), $this->closeSession($request));
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Botón del correo: abre directo el formulario para terminar el registro.
+     *   Toca seguridad: el enlace abre la creación de cuenta.
+     *
+     * Paso a paso:
+     * - La ruta exige firma válida y sin vencer (middleware "signed"; vence con la invitación).
+     * - Si hay otra sesión abierta en el equipo, la cierra.
+     * - Busca la invitación vigente y compara la versión del enlace (si se reenvió la
+     *   invitación, el enlace viejo deja de servir).
+     * - Si no sirve: vuelve a la página de aceptar con un aviso que explica qué hacer.
+     * - Si sirve: regenera la sesión, guarda el id y lleva al formulario.
+     *
+     * Parámetros:
+     * - $request: query "v" (versión del código) y la sesión.
+     * - $id: id de la invitación (va en la URL firmada).
+     *
+     * Retorna:
+     * - RedirectResponse: a invitations.accept (formulario si el enlace sirve, aviso si no).
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta GET /invitations/accept/{id} (botón "Terminar mi registro" del correo).
+     *
+     * A quién llama este método y para qué:
+     * - closeSession(): cierra la sesión abierta.
+     * - Invitation::findUsableById() y linkVersion(): vigencia y versión del enlace.
+     */
+    public function link(Request $request, int $id): RedirectResponse
+    {
+        $closed = Auth::check() ? $this->closeSession($request) : null;
+
+        $invitation = Invitation::findUsableById($id);
+
+        if ($invitation === null || ! hash_equals($invitation->linkVersion(), (string) $request->query('v'))) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'Este enlace ya no sirve. Usa el botón del correo de invitación más reciente o pide que te la reenvíen.']);
+
+            return to_route('invitations.accept');
+        }
+
+        $request->session()->regenerate();
+        $request->session()->put(self::SESSION_KEY, $invitation->id);
+
+        if ($closed !== null) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => $closed]);
+        }
+
+        return to_route('invitations.accept');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Cierra la sesión abierta en el equipo y arma el aviso para el invitado.
+     *   Toca seguridad: termina una sesión.
+     *
+     * Paso a paso:
+     * - Guarda el nombre de quien tenía la sesión.
+     * - Cierra la sesión, invalida los datos de sesión y genera un token CSRF nuevo.
+     *
+     * Parámetros:
+     * - $request: petición con la sesión abierta.
+     *
+     * Retorna:
+     * - string: aviso "Se cerró la sesión de ...".
+     *
+     * Quién llama a este método y para qué:
+     * - logoutCurrentSession() (página de aceptar) y link() (botón del correo).
+     *
+     * A quién llama este método y para qué:
+     * - Auth::guard('web')->logout(), Session::invalidate()/regenerateToken().
+     */
+    private function closeSession(Request $request): string
+    {
+        $name = Auth::user()?->full_name;
+
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return $name
+            ? "Se cerró la sesión de {$name} para que puedas aceptar tu invitación."
+            : 'Se cerró la sesión abierta para que puedas aceptar tu invitación.';
     }
 }

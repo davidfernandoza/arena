@@ -3,14 +3,17 @@
 namespace App\Http\Requests;
 
 use App\Enums\TaskPriority;
+use App\Models\Group;
 use App\Models\Project;
 use App\Models\Status;
 use App\Models\Task;
 use App\Models\Team;
 use App\Rules\SameCompany;
 use App\Support\RichText;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -79,6 +82,22 @@ class TaskRequest extends FormRequest
             'watchers.*' => ['integer', 'distinct', $members],
             'teams' => [...($editing ? ['sometimes'] : []), 'array'],
             'teams.*' => ['integer', 'distinct', SameCompany::exists(Team::class, $companyId)],
+            // Subtarea: solo al crear; el padre es una tarea del mismo proyecto y como máximo
+            // hay arena.max_subtask_depth niveles de subtareas debajo de la tarea principal.
+            'id_parent' => $editing ? ['prohibited'] : [
+                'nullable', 'integer',
+                Rule::exists(Task::class, 'id')->where('id_project', $project->id)->withoutTrashed(),
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $max = Config::integer('arena.max_subtask_depth');
+                    $parent = Task::query()->find($value);
+
+                    if ($parent !== null && $parent->depth() >= $max) {
+                        $fail("Solo se permiten {$max} niveles de subtareas.");
+                    }
+                },
+            ],
+            // Respuesta del modal "fecha de cierre después del fin del sprint": ajustar o quitar.
+            'sprint_dates' => ['nullable', Rule::in(['adjust', 'clear'])],
             'dependencies' => [...($editing ? ['sometimes'] : []), 'array'],
             'dependencies.*' => [
                 'integer', 'distinct',
@@ -127,8 +146,101 @@ class TaskRequest extends FormRequest
                 if (is_string($start) && is_string($end) && strtotime($end) !== false && strtotime($start) !== false && strtotime($end) < strtotime($start)) {
                     $validator->errors()->add($this->has('end_date') ? 'end_date' : 'start_date', 'La fecha de entrega no puede ser antes del inicio.');
                 }
+
+                // En un sprint, la fecha de cierre no puede pasar el fin del sprint. Si el
+                // choque viene de asignar el sprint (groups), el error "sprint_dates" abre el
+                // modal (ajustar la fecha o quitar las fechas).
+                $sprint = $this->sprintLimit();
+
+                if ($sprint !== null && is_string($end) && strtotime($end) !== false && $end > $sprint->end_date->toDateString()) {
+                    $limit = $sprint->end_date->format('d/m/Y');
+                    // Modal solo si la tarea ya tenía la fecha y se le asigna el sprint.
+                    $askUser = $task !== null && $this->has('groups') && ! $this->has('end_date');
+                    $validator->errors()->add(
+                        $askUser ? 'sprint_dates' : 'end_date',
+                        $askUser
+                            ? 'La fecha de cierre ('.date('d/m/Y', (int) strtotime($end)).") pasa el fin de {$sprint->name} ({$limit})."
+                            : "La fecha de cierre no puede pasar el fin de {$sprint->name} ({$limit}).",
+                    );
+                }
             },
         ];
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Aplica la respuesta del modal de sprint antes de validar: "adjust" pone la fecha de
+     *   cierre en el fin del sprint; "clear" quita las fechas de inicio y cierre.
+     *
+     * Paso a paso:
+     * - Sin respuesta, no hace nada.
+     * - clear: start_date y end_date en null.
+     * - adjust: end_date = fin del sprint; si el inicio quedaba después, inicio = inicio del sprint.
+     *
+     * Quién llama a este método y para qué:
+     * - FormRequest (antes de validar).
+     *
+     * A quién llama este método y para qué:
+     * - sprintLimit(): el sprint que pone el tope.
+     */
+    protected function prepareForValidation(): void
+    {
+        $choice = $this->input('sprint_dates');
+
+        if ($choice === 'clear') {
+            $this->merge(['start_date' => null, 'end_date' => null]);
+
+            return;
+        }
+
+        $sprint = $choice === 'adjust' ? $this->sprintLimit() : null;
+
+        if ($sprint === null) {
+            return;
+        }
+
+        $end = $sprint->end_date->toDateString();
+        $start = $this->has('start_date') ? $this->input('start_date') : $this->task()?->start_date?->toDateString();
+        $this->merge([
+            'end_date' => $end,
+            ...(is_string($start) && $start > $end ? ['start_date' => $sprint->start_date?->toDateString()] : []),
+        ]);
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve el sprint que pone el tope de la fecha de cierre de la tarea: entre sus
+     *   secciones que son sprints, el que termina primero.
+     *
+     * Paso a paso:
+     * - Toma las secciones enviadas (groups) o, si no se envían, las que ya tiene la tarea.
+     * - Busca entre ellas los sprints con fecha de fin y toma el de fin más temprano.
+     *
+     * Retorna:
+     * - Group|null: el sprint, o null si la tarea no está en ningún sprint.
+     *
+     * Quién llama a este método y para qué:
+     * - after() y prepareForValidation().
+     *
+     * A quién llama este método y para qué:
+     * - Group::query().
+     */
+    private function sprintLimit(): ?Group
+    {
+        $ids = $this->has('groups')
+            ? array_map('intval', array_filter((array) $this->input('groups', []), 'is_numeric'))
+            : ($this->task()?->groups()->pluck('groups.id')->map(fn (mixed $id): int => (int) $id)->all() ?? []);
+
+        if ($ids === []) {
+            return null;
+        }
+
+        return Group::query()
+            ->whereKey($ids)
+            ->whereNotNull('sprint_number')
+            ->whereNotNull('end_date')
+            ->orderBy('end_date')
+            ->first();
     }
 
     /**
@@ -157,7 +269,7 @@ class TaskRequest extends FormRequest
      */
     public function attributesForTask(): array
     {
-        $attributes = $this->safe()->only(['name', 'description', 'priority', 'start_date', 'end_date', 'hours', 'id_status']);
+        $attributes = $this->safe()->only(['name', 'description', 'priority', 'start_date', 'end_date', 'hours', 'id_status', 'id_parent']);
 
         if (array_key_exists('description', $attributes)) {
             $fileIds = $this->task()?->files()->pluck('files.id')->map(fn (mixed $id): int => (int) $id)->all() ?? [];
@@ -230,9 +342,10 @@ class TaskRequest extends FormRequest
             'priority' => 'prioridad',
             'start_date' => 'fecha de inicio',
             'end_date' => 'fecha de entrega',
-            'hours' => 'horas',
-            'groups' => 'grupos',
-            'groups.*' => 'grupo',
+            'hours' => 'tiempo para terminar (horas)',
+            'groups' => 'secciones del proyecto',
+            'groups.*' => 'sección del proyecto',
+            'id_parent' => 'tarea padre',
             'id_responsible' => 'responsable',
             'watchers.*' => 'persona vinculada',
             'teams.*' => 'team',

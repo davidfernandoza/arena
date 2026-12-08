@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use App\Enums\AttributeType;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -35,7 +36,7 @@ class Attribute extends Model
      */
     protected function casts(): array
     {
-        return ['type' => AttributeType::class, 'is_required' => 'boolean', 'position' => 'integer'];
+        return ['name' => NameCase::class, 'type' => AttributeType::class, 'is_required' => 'boolean', 'position' => 'integer'];
     }
 
     /**

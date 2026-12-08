@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use App\Enums\NotificationEvent;
 use App\Enums\NotificationRecipient;
 use App\Models\Concerns\BelongsToCompany;
@@ -37,6 +38,18 @@ class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
     use BelongsToCompany, HasAvatar, HasFactory, RecordsActivity, Searchable, SoftDeletes, SyncsSoftDeletePivots;
+
+    /**
+     * Nombres normalizados al guardar (ver App\Casts\NameCase).
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'name' => NameCase::class.':person',
+        ];
+    }
 
     /**
      * Qué hace (simple):

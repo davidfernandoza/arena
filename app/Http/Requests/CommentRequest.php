@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Comment;
 use App\Models\Task;
 use App\Support\FileRules;
+use App\Support\RichText;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,6 +15,7 @@ use Illuminate\Validation\Validator;
  * Crear y editar comentarios de una tarea.
  * - Las respuestas son de un solo nivel: no se responde a una respuesta.
  * - Solo se puede mencionar a personas que pueden ver la tarea.
+ * - El texto llega con formato (HTML del editor); se guarda limpio (cleanComment()).
  */
 class CommentRequest extends FormRequest
 {
@@ -32,7 +34,8 @@ class CommentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'comment' => ['required', 'string', 'max:10000'],
+            // La columna es TEXT (64 KB): 20.000 caracteres alcanzan con el HTML del formato.
+            'comment' => ['required', 'string', 'max:20000'],
             'id_comment_response' => $this->comment() !== null
                 ? ['prohibited']
                 : ['nullable', 'integer', Rule::exists(Comment::class, 'id')->where('id_task', $this->task()->id)->withoutTrashed()],
@@ -74,6 +77,11 @@ class CommentRequest extends FormRequest
                     $validator->errors()->add('id_comment_response', 'Solo se puede responder a un comentario principal.');
                 }
 
+                // Formato sin texto (ej. "<p></p>") cuenta como vacío.
+                if ($this->filled('comment') && trim(strip_tags((string) $this->cleanComment())) === '') {
+                    $validator->errors()->add('comment', 'Escribe un comentario.');
+                }
+
                 $mentions = array_map('intval', (array) $this->input('mentions', []));
 
                 if ($mentions !== []) {
@@ -109,5 +117,30 @@ class CommentRequest extends FormRequest
         $comment = $this->route('comment');
 
         return $comment instanceof Comment ? $comment : null;
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve el comentario como HTML seguro para guardar. Toca seguridad (evita XSS).
+     *
+     * Paso a paso:
+     * - Pasa el texto por RichText::fromStored(): si llega texto plano lo convierte en
+     *   párrafos; si llega HTML lo limpia con la lista blanca. Sin imágenes.
+     *
+     * Parámetros:
+     * - Ninguno (usa el campo "comment").
+     *
+     * Retorna:
+     * - string|null: HTML limpio, o null si queda vacío.
+     *
+     * Quién llama a este método y para qué:
+     * - after() (revisar que no quede vacío) y CommentController::store()/update() (guardar).
+     *
+     * A quién llama este método y para qué:
+     * - RichText::fromStored().
+     */
+    public function cleanComment(): ?string
+    {
+        return RichText::fromStored($this->string('comment')->toString());
     }
 }

@@ -17,6 +17,7 @@ class StartSprint
      * - Arma el nombre con config('arena.sprint_name') (ej. "Sprint 3").
      * - Fecha de inicio = $startsAt; cierre = inicio + sprint_days del área.
      * - Crea el grupo en el área.
+     * - Si el área tiene grupo de copia por defecto (id_copy_group), el sprint copia ahí sus tareas.
      *
      * Parámetros:
      * - $area: área tipo sprint.
@@ -35,11 +36,18 @@ class StartSprint
      */
     public function handle(Area $area, int $number, CarbonImmutable $startsAt): Group
     {
-        return $area->groups()->create([
+        $sprint = $area->groups()->create([
             'name' => str_replace(':number', (string) $number, Config::string('arena.sprint_name')),
             'sprint_number' => $number,
             'start_date' => $startsAt,
             'end_date' => $startsAt->addDays((int) $area->sprint_days),
         ]);
+
+        // Grupo de copia por defecto del área: el sprint nace copiando sus tareas ahí.
+        if ($area->id_copy_group !== null) {
+            $sprint->syncPivot($sprint->outGroups(), [$area->id_copy_group]);
+        }
+
+        return $sprint;
     }
 }

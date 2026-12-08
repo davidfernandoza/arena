@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use App\Enums\AreaType;
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\SyncsSoftDeletePivots;
@@ -28,12 +29,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $description
  * @property AreaType $type
  * @property int|null $sprint_days
+ * @property int|null $id_copy_group Grupo de copia por defecto de los sprints nuevos.
  * @property bool $is_company_wide
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
  */
-#[Fillable(['id_project', 'id_company', 'name', 'description', 'type', 'sprint_days', 'is_company_wide'])]
+#[Fillable(['id_project', 'id_company', 'name', 'description', 'type', 'sprint_days', 'id_copy_group', 'is_company_wide'])]
 class Area extends Model
 {
     use RecordsActivity, SoftDeletes, SyncsSoftDeletePivots;
@@ -43,7 +45,7 @@ class Area extends Model
      */
     protected function casts(): array
     {
-        return ['type' => AreaType::class, 'sprint_days' => 'integer', 'is_company_wide' => 'boolean'];
+        return ['name' => NameCase::class, 'type' => AreaType::class, 'sprint_days' => 'integer', 'id_copy_group' => 'integer', 'is_company_wide' => 'boolean'];
     }
 
     /**

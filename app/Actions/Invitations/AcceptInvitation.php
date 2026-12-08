@@ -23,18 +23,19 @@ class AcceptInvitation
      *   Toca seguridad: crea cuentas a partir de una invitación.
      *
      * Paso a paso:
-     * - Vuelve a buscar la invitación (ya validada con correo + código) y revisa que siga sirviendo (no vencida, no
+     * - Vuelve a buscar la invitación (ya validada por el enlace del correo) y revisa que siga sirviendo (no vencida, no
      *   aceptada, no cancelada, empresa activa, rol de compañía).
      * - La bloquea en la transacción para que dos clics seguidos no creen dos cuentas.
      * - Si el correo ya tiene cuenta, se detiene con un error.
-     * - Crea el usuario con el correo ya verificado (el código llegó a ese correo).
+     * - Crea el usuario con el nombre que confirmó (puede corregirlo) y el correo de la
+     *   invitación, ya verificado (el enlace llegó a ese correo; el correo no se puede cambiar).
      * - Le da el rol y los teams de la invitación (solo teams que siguen en esa empresa).
      * - Marca la invitación como aceptada.
      *
      * Parámetros:
-     * - $invitationId: invitación que se validó con correo + código (guardada en la sesión).
-     * - $account: datos validados que escribe el invitado: password, document_type y
-     *   document_number.
+     * - $invitationId: invitación validada por el enlace del correo (guardada en la sesión).
+     * - $account: datos validados que escribe el invitado: full_name, password, document_type
+     *   y document_number.
      * - $avatar: foto de perfil opcional (ya validada; ReplaceImage ignora lo que no sea archivo).
      *
      * Retorna:
@@ -48,7 +49,7 @@ class AcceptInvitation
      * - User::assignRole() / syncPivot(): rol y teams.
      * - ReplaceImage::handle(): foto de perfil (opcional).
      *
-     * @param  array{password: string, document_type: string, document_number: string}  $account
+     * @param  array{full_name: string, password: string, document_type: string, document_number: string}  $account
      *
      * @throws ValidationException si la invitación ya no sirve o el correo ya tiene cuenta.
      */
@@ -74,7 +75,7 @@ class AcceptInvitation
 
             $user = new User([
                 'id_company' => $invitation->id_company,
-                'full_name' => $invitation->full_name,
+                'full_name' => $account['full_name'],
                 'email' => $invitation->email,
                 'document_type' => $account['document_type'],
                 'document_number' => $account['document_number'],

@@ -6,6 +6,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\Company;
 use App\Models\Role;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,8 @@ class CreateNewUser implements CreatesNewUsers
      * - Crea el usuario en esa empresa (sin verificar: se le envía el código).
      * - Le asigna el rol de compañía "administrador".
      * - Marca a la persona como dueña de la empresa (solo el dueño ve el asistente).
+     * - Crea el team por defecto ("Administrativo", config arena.default_team_name) con la
+     *   persona como miembro. Ese team no se puede borrar, pero sí renombrar.
      *
      * Parámetros:
      * - $input: datos del formulario de registro (email, password, password_confirmation).
@@ -44,6 +47,7 @@ class CreateNewUser implements CreatesNewUsers
      * A quién llama este método y para qué:
      * - temporaryCompanyName(): nombre temporal sin repetir.
      * - Role::findByName(): rol de compañía administrador.
+     * - Team::create() y syncPivot(): team por defecto con la persona.
      *
      * @param  array<string, string>  $input
      */
@@ -70,6 +74,12 @@ class CreateNewUser implements CreatesNewUsers
             $user->assignRole(Role::findByName(Config::string('arena.company_admin_role'), 'web'));
 
             $company->forceFill(['id_owner' => $user->id])->save();
+
+            // Team por defecto ("Administrativo") con quien registra la empresa como miembro.
+            // No se puede borrar (TeamPolicy::delete), pero sí renombrar.
+            $team = Team::create(['id_company' => $company->id, 'name' => Config::string('arena.default_team_name')]);
+            $team->forceFill(['is_default' => true])->save();
+            $team->syncPivot($team->users(), [$user->id]);
 
             return $user;
         });

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Casts\Lowercase;
+use App\Casts\NameCase;
 use App\Enums\RoleType;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\RecordsActivity;
@@ -50,6 +52,8 @@ class Invitation extends Model
     protected function casts(): array
     {
         return [
+            'full_name' => NameCase::class.':person',
+            'email' => Lowercase::class,
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
         ];
@@ -115,7 +119,6 @@ class Invitation extends Model
      *
      * Quién llama a este método y para qué:
      * - issueCode(): guardar el hash.
-     * - findUsable(): buscar la invitación del código.
      *
      * A quién llama este método y para qué:
      * - hash(): función de PHP.
@@ -123,39 +126,6 @@ class Invitation extends Model
     public static function hashCode(string $code): string
     {
         return hash('sha256', Str::upper((string) preg_replace('/[\s-]+/', '', $code)));
-    }
-
-    /**
-     * Qué hace (simple):
-     * - Busca la invitación de un correo + código y la devuelve solo si todavía sirve.
-     *   Toca seguridad: es la puerta para crear cuentas por invitación.
-     *
-     * Paso a paso:
-     * - Busca por correo y hash del código, sin el filtro de empresa (quien la abre no ha
-     *   iniciado sesión). Las canceladas (soft delete) no aparecen.
-     * - Revisa que siga sirviendo con usable().
-     *
-     * Parámetros:
-     * - $email: correo al que llegó la invitación.
-     * - $code: código del correo.
-     *
-     * Retorna:
-     * - Invitation|null: la invitación válida, o null si ya no sirve o no coincide.
-     *
-     * Quién llama a este método y para qué:
-     * - InvitationAcceptController::verify(): validar correo + código.
-     *
-     * A quién llama este método y para qué:
-     * - hashCode(): hash a buscar. usable(): reglas de vigencia.
-     */
-    public static function findUsable(string $email, string $code): ?self
-    {
-        return self::usable(self::query()
-            ->withoutGlobalScope(CompanyScope::class)
-            ->with(['company', 'role'])
-            ->where('email', Str::lower(trim($email)))
-            ->where('token_hash', self::hashCode($code))
-            ->first());
     }
 
     /**
@@ -168,13 +138,13 @@ class Invitation extends Model
      * - Revisa que siga sirviendo con usable().
      *
      * Parámetros:
-     * - $id: id de la invitación que se validó con correo + código.
+     * - $id: id de la invitación validada (guardada en la sesión por el enlace del correo).
      *
      * Retorna:
      * - Invitation|null: la invitación válida, o null.
      *
      * Quién llama a este método y para qué:
-     * - InvitationAcceptController::show() y AcceptInvitation::handle().
+     * - InvitationAcceptController::show()/link() y AcceptInvitation::handle().
      *
      * A quién llama este método y para qué:
      * - usable(): reglas de vigencia.
@@ -185,6 +155,34 @@ class Invitation extends Model
             ->withoutGlobalScope(CompanyScope::class)
             ->with(['company', 'role'])
             ->find($id));
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Da una "versión" corta del código actual para el enlace del correo. Al reenviar la
+     *   invitación cambia el código, cambia la versión y los enlaces viejos dejan de servir.
+     *   Toca seguridad: es parte del enlace que abre el registro.
+     *
+     * Paso a paso:
+     * - Saca un SHA-256 del token_hash (que ya es un hash del código).
+     * - Devuelve los primeros 16 caracteres (no sirve para adivinar el código).
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - string: versión de 16 caracteres.
+     *
+     * Quién llama a este método y para qué:
+     * - InvitationNotification::toMail(): la pone en el enlace firmado.
+     * - InvitationAcceptController::link(): la compara con la del enlace.
+     *
+     * A quién llama este método y para qué:
+     * - hash('sha256').
+     */
+    public function linkVersion(): string
+    {
+        return substr(hash('sha256', $this->token_hash), 0, 16);
     }
 
     /**
@@ -203,7 +201,7 @@ class Invitation extends Model
      * - Invitation|null.
      *
      * Quién llama a este método y para qué:
-     * - findUsable() y findUsableById().
+     * - findUsableById().
      *
      * A quién llama este método y para qué:
      * - Ninguno.
@@ -265,7 +263,7 @@ class Invitation extends Model
      * - BelongsTo<Role>: relación con el rol.
      *
      * Quién llama a este método y para qué:
-     * - findUsable(), AcceptInvitation, InvitationResource: validar y mostrar el rol.
+     * - AcceptInvitation, InvitationResource: validar y mostrar el rol.
      *
      * A quién llama este método y para qué:
      * - Model::belongsTo().

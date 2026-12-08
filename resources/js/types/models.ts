@@ -16,6 +16,8 @@ export type TeamRow = {
     name: string;
     /** URL del avatar del team o null. */
     avatar: string | null;
+    /** Team por defecto de la empresa ("Administrativo"): no se puede borrar. */
+    is_default: boolean;
     id_company: number;
     company?: Company;
     users: { id: number; full_name: string }[];
@@ -95,6 +97,8 @@ export type AreaRow = {
     description: string | null;
     type: AreaType;
     sprint_days: number | null;
+    /** Grupo de copia por defecto de los sprints nuevos (áreas de sprints). */
+    id_copy_group?: number | null;
     groups: GroupRow[];
     /** Áreas de documentos de la empresa (bloque W). */
     id_company?: number | null;
@@ -108,12 +112,27 @@ export type TaskPriority = 'urgente' | 'alta' | 'normal' | 'baja' | 'borrar';
 /** avatar: URL de la foto de perfil (bloque V); puede faltar en menciones y vistos. */
 export type UserRef = { id: number; full_name: string; avatar?: string | null };
 
+/** Tarea padre y subtareas directas (detalle de la tarea, prop taskFamily). */
+export type TaskFamily = {
+    /** Solo si la tarea abierta es subtarea. */
+    parent: { id: number; name: string } | null;
+    subtasks: {
+        id: number;
+        name: string;
+        status: { name: string; color: string } | null;
+        is_closed: boolean;
+        subtasks_count: number;
+    }[];
+};
+
 export type TaskRow = {
     id: number;
     name: string;
     description: string | null;
     priority: TaskPriority;
     id_status: number;
+    /** Tarea padre (subtarea) o null. */
+    id_parent: number | null;
     start_date: string | null;
     end_date: string | null;
     hours: number | null;
@@ -134,11 +153,10 @@ export type TaskColumn =
     | 'status'
     | 'priority'
     | 'responsible'
-    | 'watchers'
     | 'start_date'
     | 'end_date'
+    | 'sprint'
     | 'hours'
-    | 'groups'
     | 'teams'
     | 'dependencies'
     | 'creator';
@@ -152,6 +170,7 @@ export type TaskPreferences = {
 
 export type TaskFilters = {
     group?: string;
+    sprint?: string;
     status?: string;
     closed?: 'open' | 'closed';
     priority?: TaskPriority;
@@ -278,6 +297,8 @@ export type InvitationRow = {
     id: number;
     full_name: string;
     email: string;
+    id_role?: number;
+    id_company?: number;
     role?: string;
     teams?: AvatarRef[];
     company?: string;

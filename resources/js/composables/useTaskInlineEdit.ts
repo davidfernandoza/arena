@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import FileController from '@/actions/App/Http/Controllers/FileController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import { useSprintDatesPrompt } from '@/composables/useSprintDatesPrompt';
 import type { FileRow, TaskRow } from '@/types';
 
 /**
@@ -14,7 +15,9 @@ import type { FileRow, TaskRow } from '@/types';
  * Retorna:
  * - saving: si hay un guardado en curso.
  * - errors: errores del último guardado por campo.
- * - save(fields): guarda esos campos; devuelve true si salió bien.
+ * - save(fields): guarda esos campos; devuelve true si salió bien. Si al asignar un sprint
+ *   la fecha de cierre pasa su fin (error "sprint_dates"), pregunta en el modal
+ *   (reacomodar o quitar fechas) y reintenta con la opción elegida.
  * - uploadFiles(files): sube archivos; devuelve los archivos nuevos.
  * - uploadImage(file): sube una imagen y devuelve "/files/{id}" (o null).
  *
@@ -25,6 +28,7 @@ export function useTaskInlineEdit(projectId: number, taskId: number) {
     const page = usePage();
     const saving = ref(false);
     const errors = ref<Record<string, string>>({});
+    const { ask } = useSprintDatesPrompt();
 
     const currentFiles = (): FileRow[] =>
         (page.props.openTask as TaskRow | null)?.files ?? [];
@@ -44,6 +48,19 @@ export function useTaskInlineEdit(projectId: number, taskId: number) {
                         resolve(true);
                     },
                     onError: (bag) => {
+                        if (bag.sprint_dates) {
+                            void ask(bag.sprint_dates).then((choice) =>
+                                choice
+                                    ? save({
+                                          ...fields,
+                                          sprint_dates: choice,
+                                      }).then(resolve)
+                                    : resolve(false),
+                            );
+
+                            return;
+                        }
+
                         errors.value = bag;
                         toast.error(
                             Object.values(bag)[0] ?? 'No se pudo guardar.',

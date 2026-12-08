@@ -61,7 +61,7 @@ return [
         'priority' => 'prioridad',
         'start_date' => 'inicio',
         'end_date' => 'entrega',
-        'hours' => 'horas',
+        'hours' => 'tiempo para terminar (horas)',
         'position' => 'orden',
         'color' => 'color',
         'is_closed' => 'cerrado',

@@ -27,6 +27,7 @@ class TeamPolicy
 
     public function delete(User $user, Team $team): bool
     {
-        return $user->can('teams.delete') && $user->canAccessCompany($team->id_company);
+        // El team por defecto de la empresa ("Administrativo") nunca se borra; sí se renombra.
+        return ! $team->is_default && $user->can('teams.delete') && $user->canAccessCompany($team->id_company);
     }
 }

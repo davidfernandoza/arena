@@ -7,7 +7,9 @@
  */
 import {
     Check,
+    CornerDownRight,
     Crown,
+    ListTree,
     Link2,
     Paperclip,
     Pencil,
@@ -20,8 +22,13 @@ import ActivityItem from '@/components/activity/ActivityItem.vue';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import UserAvatar from '@/components/common/UserAvatar.vue';
+import UserPicker from '@/components/common/UserPicker.vue';
 import RichTextView from '@/components/editor/RichTextView.vue';
 import FileList from '@/components/files/FileList.vue';
+import DateRangePicker from '@/components/common/DateRangePicker.vue';
+import PriorityBadge from '@/components/tasks/PriorityBadge.vue';
+import StatusPicker from '@/components/tasks/StatusPicker.vue';
+import PriorityPicker from '@/components/tasks/PriorityPicker.vue';
 import TaskComments from '@/components/tasks/TaskComments.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,6 +41,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
 import { usePermissions } from '@/composables/usePermissions';
 import { useTaskInlineEdit } from '@/composables/useTaskInlineEdit';
+import { useMe } from '@/composables/useMe';
 import type {
     ActivityRow,
     AreaRow,
@@ -41,6 +49,7 @@ import type {
     SelectOption,
     StatusRow,
     TaskPriority,
+    TaskFamily,
     TaskRow,
 } from '@/types';
 
@@ -48,6 +57,8 @@ import type {
 const RichTextEditor = defineAsyncComponent(
     () => import('@/components/editor/RichTextEditor.vue'),
 );
+
+const { withMe } = useMe();
 
 const props = defineProps<{
     projectId: number;
@@ -61,9 +72,11 @@ const props = defineProps<{
     comments: CommentRow[];
     mentionOptions: SelectOption[];
     activity: ActivityRow[];
+    /** Tarea principal y subtareas (enlaces). */
+    taskFamily?: TaskFamily | null;
 }>();
 
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; openTask: [id: number] }>();
 
 const { can } = usePermissions();
 const canEdit = computed(() => can('tasks.update'));
@@ -104,6 +117,16 @@ const groupOptions = computed(() =>
         })),
     ),
 );
+/** Sprints de la tarea: sus secciones que pertenecen a un área de sprints. */
+const sprints = computed(() =>
+    props.areas
+        .filter((area) => area.type === 'sprint')
+        .flatMap((area) => area.groups)
+        .filter((group) => props.task.groups.includes(group.id)),
+);
+const priorityName = (value: TaskPriority): string =>
+    props.priorities.find((item) => item.value === value)?.label ?? value;
+
 const dependencyOptions = computed(() =>
     props.taskOptions.filter((option) => option.value !== props.task.id),
 );
@@ -240,6 +263,21 @@ const fieldClass =
                         >Detalle de la tarea</DialogDescription
                     >
 
+                    <!-- Si es subtarea: a qué tarea principal pertenece (enlace). -->
+                    <p
+                        v-if="taskFamily?.parent"
+                        class="mb-1 flex items-center gap-1 px-1 text-sm text-muted-foreground"
+                    >
+                        <CornerDownRight class="size-3.5" />
+                        Subtarea de
+                        <button
+                            type="button"
+                            class="font-medium text-primary hover:underline"
+                            @click="emit('openTask', taskFamily.parent.id)"
+                        >
+                            {{ taskFamily.parent.name }}
+                        </button>
+                    </p>
                     <input
                         v-model="name"
                         :readonly="!canEdit"
@@ -260,73 +298,70 @@ const fieldClass =
                         <div class="grid grid-cols-[7rem_1fr] items-center">
                             <dt class="text-muted-foreground">Estado</dt>
                             <dd>
-                                <select
-                                    :class="fieldClass"
+                                <StatusPicker
+                                    :model-value="task.id_status"
+                                    :statuses="statuses"
                                     :disabled="!canEdit"
-                                    :value="task.id_status"
-                                    aria-label="Estado"
-                                    @change="saveSelect('id_status', $event)"
-                                >
-                                    <option
-                                        v-for="item in statuses"
-                                        :key="item.id"
-                                        :value="item.id"
-                                    >
-                                        {{ item.name }}
-                                    </option>
-                                </select>
+                                    ghost
+                                    @change="
+                                        (value) => save({ id_status: value })
+                                    "
+                                />
                             </dd>
                         </div>
                         <div class="grid grid-cols-[7rem_1fr] items-center">
                             <dt class="text-muted-foreground">Prioridad</dt>
                             <dd>
-                                <select
-                                    :class="fieldClass"
-                                    :disabled="!canEdit"
-                                    :value="task.priority"
-                                    aria-label="Prioridad"
-                                    @change="saveSelect('priority', $event)"
-                                >
-                                    <option
-                                        v-for="priority in priorities"
-                                        :key="priority.value"
-                                        :value="priority.value"
-                                    >
-                                        {{ priority.label }}
-                                    </option>
-                                </select>
+                                <PriorityPicker
+                                    v-if="canEdit"
+                                    :model-value="task.priority"
+                                    :priorities="priorities"
+                                    ghost
+                                    @change="
+                                        (value) => save({ priority: value })
+                                    "
+                                />
+                                <PriorityBadge
+                                    v-else
+                                    :priority="task.priority"
+                                    :label="priorityName(task.priority)"
+                                    class="px-2"
+                                />
                             </dd>
                         </div>
                         <div class="grid grid-cols-[7rem_1fr] items-center">
                             <dt class="text-muted-foreground">Responsable</dt>
                             <dd class="flex items-center gap-1">
-                                <UserAvatar
-                                    v-if="task.responsible"
-                                    :user="task.responsible"
-                                    size="size-6"
-                                />
-                                <select
-                                    :class="fieldClass"
-                                    :disabled="!canEdit"
-                                    :value="task.responsible?.id ?? ''"
-                                    aria-label="Responsable"
+                                <UserPicker
+                                    v-if="canEdit"
+                                    :model-value="task.responsible?.id ?? null"
+                                    :options="memberOptions"
+                                    placeholder="Sin responsable"
+                                    ghost
                                     @change="
-                                        saveSelect('id_responsible', $event)
+                                        (value) =>
+                                            save({ id_responsible: value })
                                     "
-                                >
-                                    <option value="">Sin responsable</option>
-                                    <option
-                                        v-for="member in memberOptions"
-                                        :key="member.value"
-                                        :value="member.value"
-                                    >
-                                        {{ member.label }}
-                                    </option>
-                                </select>
+                                />
+                                <template v-else-if="task.responsible">
+                                    <UserAvatar
+                                        :user="task.responsible"
+                                        size="size-6"
+                                    />
+                                    {{
+                                        withMe(
+                                            task.responsible.full_name,
+                                            task.responsible.id,
+                                        )
+                                    }}
+                                </template>
+                                <span v-else class="px-2">—</span>
                             </dd>
                         </div>
                         <div class="grid grid-cols-[7rem_1fr] items-center">
-                            <dt class="text-muted-foreground">Horas</dt>
+                            <dt class="text-muted-foreground">
+                                Tiempo (horas)
+                            </dt>
                             <dd>
                                 <input
                                     type="number"
@@ -335,34 +370,22 @@ const fieldClass =
                                     :readonly="!canEdit"
                                     :value="task.hours ?? ''"
                                     placeholder="—"
-                                    aria-label="Horas"
+                                    aria-label="Tiempo para terminar (horas)"
+                                    title="Tiempo para terminar la tarea, en horas"
                                     @change="saveSelect('hours', $event)"
                                 />
                             </dd>
                         </div>
+                        <!-- Inicio y cierre en el mismo calendario. -->
                         <div class="grid grid-cols-[7rem_1fr] items-center">
-                            <dt class="text-muted-foreground">Inicio</dt>
+                            <dt class="text-muted-foreground">Fechas</dt>
                             <dd>
-                                <input
-                                    type="date"
-                                    :class="fieldClass"
-                                    :readonly="!canEdit"
-                                    :value="task.start_date ?? ''"
-                                    aria-label="Inicio"
-                                    @change="saveSelect('start_date', $event)"
-                                />
-                            </dd>
-                        </div>
-                        <div class="grid grid-cols-[7rem_1fr] items-center">
-                            <dt class="text-muted-foreground">Entrega</dt>
-                            <dd>
-                                <input
-                                    type="date"
-                                    :class="fieldClass"
-                                    :readonly="!canEdit"
-                                    :value="task.end_date ?? ''"
-                                    aria-label="Entrega"
-                                    @change="saveSelect('end_date', $event)"
+                                <DateRangePicker
+                                    :start="task.start_date"
+                                    :end="task.end_date"
+                                    :disabled="!canEdit"
+                                    ghost
+                                    @change="save"
                                 />
                             </dd>
                         </div>
@@ -378,6 +401,7 @@ const fieldClass =
                                     v-model="watchers"
                                     ghost
                                     :options="memberOptions"
+                                    avatar-kind="user"
                                     placeholder="Nadie"
                                     empty-text="Solo personas de los teams del proyecto."
                                     @close="
@@ -392,7 +416,9 @@ const fieldClass =
                                 />
                                 <span v-else class="px-2">{{
                                     task.watchers
-                                        .map((user) => user.full_name)
+                                        .map((user) =>
+                                            withMe(user.full_name, user.id),
+                                        )
                                         .join(', ') || '—'
                                 }}</span>
                             </dd>
@@ -400,13 +426,30 @@ const fieldClass =
                         <div
                             class="grid grid-cols-[7rem_1fr] items-start sm:col-span-2"
                         >
-                            <dt class="pt-1.5 text-muted-foreground">Grupos</dt>
+                            <dt class="text-muted-foreground">Sprint</dt>
+                            <dd class="px-2">
+                                <span v-if="sprints.length">{{
+                                    sprints
+                                        .map((sprint) => sprint.name)
+                                        .join(', ')
+                                }}</span>
+                                <span v-else class="text-muted-foreground"
+                                    >Sin sprint</span
+                                >
+                            </dd>
+                        </div>
+                        <div
+                            class="grid grid-cols-[7rem_1fr] items-start sm:col-span-2"
+                        >
+                            <dt class="pt-1.5 text-muted-foreground">
+                                Sección
+                            </dt>
                             <dd>
                                 <MultiSelect
                                     v-model="groups"
                                     ghost
                                     :options="groupOptions"
-                                    placeholder="Sin grupo"
+                                    placeholder="Sin sección"
                                     @close="
                                         canEdit
                                             ? saveList(
@@ -476,7 +519,12 @@ const fieldClass =
                                     :user="task.creator"
                                     size="size-5"
                                 />
-                                {{ task.creator.full_name }}
+                                {{
+                                    withMe(
+                                        task.creator.full_name,
+                                        task.creator.id,
+                                    )
+                                }}
                                 <Crown
                                     v-if="
                                         task.responsible?.id === task.creator.id
@@ -591,7 +639,7 @@ const fieldClass =
                     </section>
                 </section>
 
-                <!-- Derecha: comentarios y actividad -->
+                <!-- Derecha: comentarios, subtareas y actividad -->
                 <aside
                     class="flex min-h-0 flex-col border-t bg-muted/30 lg:border-t-0 lg:border-l"
                 >
@@ -599,10 +647,15 @@ const fieldClass =
                         default-value="comments"
                         class="flex min-h-0 flex-1 flex-col gap-0"
                     >
-                        <TabsList class="m-3 grid grid-cols-2">
+                        <TabsList class="m-3 grid grid-cols-3">
                             <TabsTrigger value="comments"
                                 >Comentarios ({{
                                     comments.length
+                                }})</TabsTrigger
+                            >
+                            <TabsTrigger value="subtasks"
+                                >Subtareas ({{
+                                    taskFamily?.subtasks.length ?? 0
                                 }})</TabsTrigger
                             >
                             <TabsTrigger value="activity"
@@ -611,7 +664,7 @@ const fieldClass =
                         </TabsList>
                         <TabsContent
                             value="comments"
-                            class="min-h-0 flex-1 overflow-y-auto px-3 pb-3"
+                            class="flex min-h-0 flex-1 flex-col px-3 pb-3"
                         >
                             <TaskComments
                                 :key="`comments-${task.id}`"
@@ -620,6 +673,83 @@ const fieldClass =
                                 :comments="comments"
                                 :mention-options="mentionOptions"
                             />
+                        </TabsContent>
+                        <!-- Solo las subtareas directas de esta tarea (las de cada subtarea se ven al abrirla). -->
+                        <TabsContent
+                            value="subtasks"
+                            class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3"
+                        >
+                            <template v-if="taskFamily?.subtasks.length">
+                                <h3
+                                    class="flex items-center gap-2 font-semibold"
+                                >
+                                    <ListTree class="size-4" />
+                                    Subtareas
+                                    <span
+                                        class="text-sm font-normal text-muted-foreground"
+                                        >{{
+                                            taskFamily.subtasks.filter(
+                                                (item) => item.is_closed,
+                                            ).length
+                                        }}/{{
+                                            taskFamily.subtasks.length
+                                        }}
+                                        cerradas</span
+                                    >
+                                </h3>
+                                <ul class="divide-y rounded-lg border text-sm">
+                                    <li
+                                        v-for="subtask in taskFamily.subtasks"
+                                        :key="subtask.id"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/50"
+                                            @click="
+                                                emit('openTask', subtask.id)
+                                            "
+                                        >
+                                            <span
+                                                class="size-2 shrink-0 rounded-full"
+                                                :style="{
+                                                    backgroundColor:
+                                                        subtask.status?.color,
+                                                }"
+                                                :title="subtask.status?.name"
+                                            />
+                                            <span
+                                                class="min-w-0 flex-1 truncate"
+                                                :class="{
+                                                    'text-muted-foreground line-through':
+                                                        subtask.is_closed,
+                                                }"
+                                                :title="subtask.name"
+                                                >{{ subtask.name }}</span
+                                            >
+                                            <span
+                                                v-if="subtask.subtasks_count"
+                                                class="flex items-center gap-0.5 text-xs text-muted-foreground"
+                                                :title="`${subtask.subtasks_count} subtarea(s)`"
+                                            >
+                                                <ListTree class="size-3" />
+                                                {{ subtask.subtasks_count }}
+                                            </span>
+                                            <span
+                                                class="text-xs text-muted-foreground"
+                                                >{{
+                                                    subtask.status?.name
+                                                }}</span
+                                            >
+                                        </button>
+                                    </li>
+                                </ul>
+                            </template>
+                            <p
+                                v-else
+                                class="py-8 text-center text-sm text-muted-foreground"
+                            >
+                                Esta tarea no tiene subtareas.
+                            </p>
                         </TabsContent>
                         <TabsContent
                             value="activity"

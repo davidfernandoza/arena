@@ -13,6 +13,7 @@
     "dependencies": {
         "@inertiajs/vite": "^3.0.0",
         "@inertiajs/vue3": "^3.0.0",
+        "@internationalized/date": "^3.12.4",
         "@laravel/passkeys": "^0.2.0",
         "@lucide/vue": "^1.84.0",
         "@sentry/vue": "^11.21.0",

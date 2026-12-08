@@ -1,10 +1,13 @@
 <script setup lang="ts">
 /**
- * Aceptar invitación en dos pasos, sin tokens en la URL:
- * 1) Correo + código que llegó por email (si no hay invitación validada en la sesión).
- * 2) Documento, foto y contraseña. Nombre, correo y empresa vienen de la invitación.
+ * Terminar el registro desde una invitación. Se llega con el botón del correo (enlace
+ * firmado, InvitationAcceptController::link()), que deja la invitación validada en la sesión.
+ * Formulario: foto primero y luego los campos en 2 columnas (nombre editable, correo de la
+ * invitación bloqueado, documento y contraseña).
+ * Sin invitación validada (enlace vencido, ya usado o reenviado) se explica qué hacer.
  */
 import { Form, Head } from '@inertiajs/vue3';
+import { Lock, MailWarning } from '@lucide/vue';
 import InvitationAcceptController from '@/actions/App/Http/Controllers/InvitationAcceptController';
 import DocumentFields from '@/components/common/DocumentFields.vue';
 import ImageCropField from '@/components/common/ImageCropField.vue';
@@ -20,12 +23,12 @@ import { login } from '@/routes';
 defineOptions({
     layout: {
         title: 'Únete a tu equipo',
-        description: 'Crea tu contraseña para entrar a Arena.',
+        description: 'Termina tu registro para entrar a Arena.',
+        wide: true,
     },
 });
 
 defineProps<{
-    codeLength: number;
     invitation: { full_name: string; email: string; company: string } | null;
     passwordRules: string;
 }>();
@@ -34,56 +37,22 @@ defineProps<{
 <template>
     <Head title="Aceptar invitación" />
 
-    <Form
+    <!-- Sin invitación en la sesión: el enlace no sirve o se abrió la página directo. -->
+    <div
         v-if="!invitation"
-        v-bind="InvitationAcceptController.verify.form()"
-        class="flex flex-col gap-6"
-        v-slot="{ errors, processing }"
+        class="mx-auto flex max-w-sm flex-col items-center gap-4 text-center"
     >
-        <p class="text-center text-sm text-muted-foreground">
-            Escribe tu correo y el código que llegó en el correo de invitación.
+        <MailWarning class="size-10 text-brand-500" />
+        <p class="text-sm text-muted-foreground">
+            Para unirte, abre el botón <strong>Terminar mi registro</strong> del
+            correo de invitación. Si el enlace venció o ya no funciona, pide a
+            tu empresa que te reenvíe la invitación.
         </p>
-
-        <div class="grid gap-2">
-            <Label for="invite_email">Correo electrónico</Label>
-            <Input
-                id="invite_email"
-                type="email"
-                name="email"
-                required
-                v-focus
-                autocomplete="email"
-                placeholder="correo@ejemplo.com"
-            />
-            <InputError :message="errors.email" />
-        </div>
-
-        <div class="grid gap-2">
-            <Label for="invite_code">Código de invitación</Label>
-            <Input
-                id="invite_code"
-                name="code"
-                required
-                :maxlength="codeLength + 2"
-                autocomplete="one-time-code"
-                autocapitalize="characters"
-                spellcheck="false"
-                class="text-center font-mono text-lg tracking-[0.3em] uppercase"
-                placeholder="ABCD2345"
-            />
-            <InputError :message="errors.code" />
-        </div>
-
-        <Button type="submit" class="w-full" :disabled="processing">
-            <Spinner v-if="processing" />
-            Continuar
-        </Button>
-
-        <p class="text-center text-sm text-muted-foreground">
+        <p class="text-sm text-muted-foreground">
             ¿Ya tienes cuenta?
             <TextLink :href="login()">Inicia sesión</TextLink>
         </p>
-    </Form>
+    </div>
 
     <Form
         v-else
@@ -94,40 +63,11 @@ defineProps<{
     >
         <p class="text-center text-sm">
             Te invitaron a <strong>{{ invitation.company }}</strong>.
-            <TextLink
-                :href="
-                    InvitationAcceptController.show({ query: { cambiar: 1 } })
-                "
-                class="ml-1"
-            >
-                Usar otro código
-            </TextLink>
         </p>
 
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="full_name">Nombre completo</Label>
-                <Input
-                    id="full_name"
-                    :default-value="invitation.full_name"
-                    readonly
-                />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="email">Correo electrónico</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    :default-value="invitation.email"
-                    autocomplete="email"
-                    readonly
-                />
-            </div>
-
-            <DocumentFields :errors="errors" />
-
-            <div class="grid gap-2">
+        <div class="grid items-start gap-4 sm:grid-cols-2">
+            <!-- Foto primero, a lo ancho. -->
+            <div class="grid gap-2 sm:col-span-2">
                 <Label>Foto de perfil (opcional)</Label>
                 <ImageCropField
                     name="avatar"
@@ -137,12 +77,53 @@ defineProps<{
             </div>
 
             <div class="grid gap-2">
+                <Label for="full_name">Nombre completo</Label>
+                <!-- Viene de la invitación; la persona lo puede corregir. -->
+                <Input
+                    id="full_name"
+                    name="full_name"
+                    :default-value="invitation.full_name"
+                    required
+                    v-focus
+                    maxlength="255"
+                    autocomplete="name"
+                    placeholder="Nombre y apellidos"
+                />
+                <InputError :message="errors.full_name" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="email">Correo electrónico</Label>
+                <!-- Bloqueado: la cuenta se crea con el correo de la invitación (el servidor
+                     ignora cualquier correo que se envíe). -->
+                <div class="relative">
+                    <Input
+                        id="email"
+                        type="email"
+                        :default-value="invitation.email"
+                        autocomplete="email"
+                        disabled
+                        class="pr-9"
+                        aria-describedby="email_hint"
+                    />
+                    <Lock
+                        class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                </div>
+                <p id="email_hint" class="text-xs text-muted-foreground">
+                    Es el correo de la invitación y no se puede cambiar.
+                </p>
+            </div>
+
+            <!-- Tipo y número de documento (ya vienen en 2 columnas). -->
+            <DocumentFields :errors="errors" class="sm:col-span-2" />
+
+            <div class="grid gap-2">
                 <Label for="password">Contraseña</Label>
                 <PasswordInput
                     id="password"
                     name="password"
                     required
-                    v-focus
                     autocomplete="new-password"
                     placeholder="Contraseña"
                     :passwordrules="passwordRules"
@@ -161,11 +142,11 @@ defineProps<{
                     :passwordrules="passwordRules"
                 />
             </div>
-
-            <Button type="submit" class="w-full" :disabled="processing">
-                <Spinner v-if="processing" />
-                Crear mi cuenta
-            </Button>
         </div>
+
+        <Button type="submit" class="w-full" :disabled="processing">
+            <Spinner v-if="processing" />
+            Crear mi cuenta
+        </Button>
     </Form>
 </template>

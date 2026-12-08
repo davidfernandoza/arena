@@ -83,7 +83,6 @@ const teamChoices = computed(() =>
                     <EntityAvatar
                         :src="project.avatar"
                         :name="project.name"
-                        :icon="FolderKanban"
                         size="size-12"
                     />
                     <Heading
@@ -189,8 +188,8 @@ const teamChoices = computed(() =>
                 <ImageCropField
                     :key="project.avatar ?? 'sin-imagen'"
                     name="avatar"
-                    shape="square"
                     :icon="FolderKanban"
+                    shape="square"
                     :current="project.avatar"
                     :fallback="project.name"
                 />
@@ -210,6 +209,9 @@ const teamChoices = computed(() =>
 
             <div class="grid gap-2">
                 <Label>Teams</Label>
+                <p class="text-xs text-muted-foreground">
+                    Elige los equipos que trabajarán en este proyecto.
+                </p>
                 <MultiSelect
                     v-model="teams"
                     name="teams"

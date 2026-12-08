@@ -45,7 +45,7 @@ const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
                     as-child
                     :default-open="isCurrentOrParentUrl(item.href)"
                 >
-                    <SidebarMenuItem>
+                    <SidebarMenuItem :data-tour="item.title">
                         <SidebarMenuButton
                             as-child
                             :is-active="isCurrentUrl(item.href)"
@@ -80,7 +80,6 @@ const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
                                                 v-if="child.icon"
                                                 :src="child.avatar"
                                                 :name="child.title"
-                                                :icon="child.icon"
                                                 size="size-5"
                                             />
                                             <span class="truncate">{{
@@ -94,7 +93,7 @@ const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
                     </SidebarMenuItem>
                 </Collapsible>
 
-                <SidebarMenuItem v-else>
+                <SidebarMenuItem v-else :data-tour="item.title">
                     <SidebarMenuButton
                         as-child
                         :is-active="isCurrentUrl(item.href)"

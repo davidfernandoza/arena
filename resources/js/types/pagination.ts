@@ -26,6 +26,8 @@ export type SelectOption = {
     leader?: string | null;
     /** Opciones de personas, proyectos o teams: URL de la imagen (o null). */
     avatar?: string | null;
+    /** Solo en opciones de teams: nombres completos de los miembros (MemberCount). */
+    members?: string[];
 };
 
 /**

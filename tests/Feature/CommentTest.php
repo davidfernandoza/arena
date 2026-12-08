@@ -61,6 +61,29 @@ class CommentTest extends TestCase
         $this->assertSame([$colleague->id], Comment::sole()->mentions()->pluck('users.id')->all());
     }
 
+    public function test_comment_is_saved_as_clean_html_and_old_plain_text_is_shown_as_paragraphs(): void
+    {
+        $author = $this->author();
+
+        $this->actingAs($author)->post($this->storeRoute(), [
+            'comment' => '<p>Hola <strong>@Ana</strong><script>alert(1)</script></p><ul><li>uno</li></ul>',
+        ])->assertSessionHasNoErrors();
+
+        $saved = html_entity_decode((string) Comment::sole()->comment);
+        $this->assertStringContainsString('<strong>@Ana</strong>', $saved);
+        $this->assertStringContainsString('<li>uno</li>', $saved);
+        $this->assertStringNotContainsString('script', $saved);
+
+        // Formato sin texto cuenta como vacío.
+        $this->actingAs($author)->post($this->storeRoute(), ['comment' => '<p></p>'])->assertSessionHasErrors('comment');
+
+        // Comentario viejo en texto plano: se muestra escapado y en párrafos.
+        Comment::create(['id_user' => $author->id, 'id_task' => $this->task->id, 'comment' => 'a < b
+linea 2']);
+        $this->actingAs($author)->get(route('projects.tasks.index', [$this->project, 'task' => $this->task->id]))
+            ->assertInertia(fn (Assert $page) => $page->where('comments.1.comment', '<p>a &lt; b<br />linea 2</p>'));
+    }
+
     public function test_cannot_mention_someone_who_cannot_see_the_task(): void
     {
         $author = $this->author();

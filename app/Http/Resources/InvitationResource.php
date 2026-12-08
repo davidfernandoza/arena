@@ -22,6 +22,9 @@ class InvitationResource extends JsonResource
             'id' => $this->id,
             'full_name' => $this->full_name,
             'email' => $this->email,
+            // Para editar rol y teams en la lista (InvitationList).
+            'id_role' => $this->id_role,
+            'id_company' => $this->id_company,
             'role' => $this->whenLoaded('role', fn () => $this->role->name),
             'teams' => $this->whenLoaded('teams', fn () => $this->teams->map->toAvatarRef()),
             'company' => $this->whenLoaded('company', fn () => $this->company->name),

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
+import AppTour from '@/components/AppTour.vue';
 import ForcePasswordChangeDialog from '@/components/ForcePasswordChangeDialog.vue';
+import WelcomeDialog from '@/components/WelcomeDialog.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import { Toaster } from '@/components/ui/sonner';
@@ -25,5 +27,7 @@ withDefaults(defineProps<Props>(), {
         </AppContent>
         <Toaster />
         <ForcePasswordChangeDialog />
+        <WelcomeDialog />
+        <AppTour />
     </AppShell>
 </template>

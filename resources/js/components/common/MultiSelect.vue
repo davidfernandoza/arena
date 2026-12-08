@@ -4,11 +4,13 @@
  * Funciona con el componente <Form> de Inertia: genera inputs ocultos "name[]".
  * Se cierra con "Listo", clic afuera o Esc. Emite "close" al cerrarse (para guardar
  * en el lugar, bloque 0.1).
- * Con avatarKind (project/team) cada opción se ve con su miniatura (EntityName).
+ * Con avatarKind (project/team/user) cada opción se ve con su miniatura (EntityName).
+ * Si la opción trae members (teams), muestra cuántos miembros tiene (MemberCount).
  */
 import { Check, ChevronsUpDown, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import EntityName from '@/components/common/EntityName.vue';
+import MemberCount from '@/components/teams/MemberCount.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,8 +36,8 @@ const props = withDefaults(
         emptyText?: string;
         /** Se ve como texto (nombres elegidos) en vez de botón con etiquetas (detalle de tarea). */
         ghost?: boolean;
-        /** Si las opciones son proyectos o teams: muestra su avatar junto al nombre. */
-        avatarKind?: 'project' | 'team';
+        /** Si las opciones son proyectos, teams o personas: muestra su avatar junto al nombre. */
+        avatarKind?: 'project' | 'team' | 'user';
     }>(),
     {
         name: undefined,
@@ -151,6 +153,12 @@ function toggle(value: number): void {
                                     :avatar="option.avatar"
                                 />
                                 <template v-else>{{ option.label }}</template>
+                                <!-- Teams: cuántos miembros tiene (title con sus primeros nombres). -->
+                                <MemberCount
+                                    v-if="option.members"
+                                    :names="option.members"
+                                    class="ml-auto text-xs"
+                                />
                             </CommandItem>
                         </CommandGroup>
                     </CommandList>
@@ -185,6 +193,12 @@ function toggle(value: number): void {
                     size="size-4"
                 />
                 <template v-else>{{ option.label }}</template>
+                <MemberCount
+                    v-if="option.members"
+                    :names="option.members"
+                    compact
+                    class="ml-1"
+                />
                 <button
                     type="button"
                     class="ml-1 rounded-full hover:text-destructive"

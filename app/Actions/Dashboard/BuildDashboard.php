@@ -22,17 +22,21 @@ class BuildDashboard
      * Paso a paso:
      * - "Mis tareas" = tareas visibles donde soy responsable y su estado no es cerrado
      *   (misma regla de visibilidad y filtros de la pantalla de tareas).
-     * - Cuenta abiertas, vencidas (entrega antes de hoy) y por vencer (próximos N días).
-     * - Lista mis tareas ordenadas por fecha de entrega (sin fecha al final), con tope.
+     * - Cuenta abiertas (en proceso, sin cerrar), vencidas (entrega antes de hoy), próximas a
+     *   vencer (falta N día, por defecto 1) y sin fecha de cierre.
+     * - Lista mis tareas ordenadas por fecha de entrega (sin fecha al final), con tope; si llega
+     *   un filtro (las tarjetas del inicio son botones) solo las de ese grupo.
      * - Busca el sprint actual de cada área de sprints de los proyectos que veo, con
      *   cuántas tareas tiene abiertas y cerradas.
      *
      * Parámetros:
      * - $user: usuario logueado.
+     * - $filter: 'overdue', 'due_soon', 'no_date' o null/otro (todas las abiertas).
      *
      * Retorna:
      * - array con:
-     *   - stats: open, overdue, due_soon (números).
+     *   - stats: open, overdue, due_soon, no_date (números).
+     *   - filter: el filtro aplicado (o null).
      *   - tasks: mis tareas (id, nombre, proyecto, estado, prioridad, entrega, vencida/pronto).
      *   - sprints: sprint actual por proyecto (nombre, fechas, días restantes, abiertas, cerradas).
      *   - due_soon_days: los días que cuentan como "por vencer".
@@ -45,19 +49,29 @@ class BuildDashboard
      *
      * @return array<string, mixed>
      */
-    public function handle(User $user): array
+    public function handle(User $user, ?string $filter = null): array
     {
         $today = Date::today();
         $soonDays = Config::integer('arena.dashboard.due_soon_days');
+        $soonEnd = $today->addDays($soonDays)->endOfDay();
         $mine = fn (): Builder => Task::query()->visibleTo($user)->filter(['responsible' => $user->id, 'closed' => 'open']);
+        // Cada tarjeta del inicio es un filtro de "Mis tareas".
+        $filters = [
+            'overdue' => fn (Builder $query): Builder => $query->where('end_date', '<', $today),
+            'due_soon' => fn (Builder $query): Builder => $query->whereBetween('end_date', [$today, $soonEnd]),
+            'no_date' => fn (Builder $query): Builder => $query->whereNull('end_date'),
+        ];
+        $filter = array_key_exists((string) $filter, $filters) ? $filter : null;
 
         return [
             'stats' => [
                 'open' => $mine()->count(),
-                'overdue' => $mine()->where('end_date', '<', $today)->count(),
-                'due_soon' => $mine()->whereBetween('end_date', [$today, $today->addDays($soonDays)->endOfDay()])->count(),
+                'overdue' => $filters['overdue']($mine())->count(),
+                'due_soon' => $filters['due_soon']($mine())->count(),
+                'no_date' => $filters['no_date']($mine())->count(),
             ],
-            'tasks' => $mine()
+            'filter' => $filter,
+            'tasks' => ($filter === null ? $mine() : $filters[$filter]($mine()))
                 ->with(['project:id,name,id_avatar_file', 'status:id,name,color'])
                 ->orderByRaw('end_date is null')
                 ->orderBy('end_date')
@@ -71,7 +85,7 @@ class BuildDashboard
                     'priority_label' => $task->priority->label(),
                     'end_date' => $task->end_date?->toDateString(),
                     'is_overdue' => $task->end_date !== null && $task->end_date->lessThan($today),
-                    'is_due_soon' => $task->end_date !== null && $task->end_date->betweenIncluded($today, $today->addDays($soonDays)->endOfDay()),
+                    'is_due_soon' => $task->end_date !== null && $task->end_date->betweenIncluded($today, $soonEnd),
                     'project' => $task->project?->toAvatarRef(),
                     'status' => $task->status?->only(['name', 'color']),
                 ])

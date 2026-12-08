@@ -13,6 +13,8 @@ export type NavItem = {
     isActive?: boolean;
     /** Permiso requerido para mostrar el item (ej. "teams.view"). */
     permission?: string;
+    /** Solo para roles de compañía (cliente): se oculta a usuarios de plataforma. */
+    companyOnly?: boolean;
     /** Submenú desplegable (ej. los proyectos de la persona). */
     children?: NavSubItem[];
 };

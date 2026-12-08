@@ -21,14 +21,14 @@ class CompanyFolderController extends Controller
     {
         $area->groups()->create($request->safe()->only('name'));
 
-        return $this->backWithSuccess('Carpeta creada.');
+        return $this->backWithSuccess('Subcarpeta creada.');
     }
 
     public function update(CompanyFolderRequest $request, Group $group): RedirectResponse
     {
         $group->update($request->safe()->only('name'));
 
-        return $this->backWithSuccess('Carpeta actualizada.');
+        return $this->backWithSuccess('Subcarpeta actualizada.');
     }
 
     /**
@@ -60,7 +60,7 @@ class CompanyFolderController extends Controller
 
         $group->delete();
 
-        return $this->backWithSuccess('Carpeta eliminada.');
+        return $this->backWithSuccess('Subcarpeta eliminada.');
     }
 
     /**

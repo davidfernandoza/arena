@@ -113,4 +113,17 @@ class TeamManagementTest extends TestCase
 
         $this->actingAs($admin)->put(route('teams.update', $team), ['name' => 'X'])->assertNotFound();
     }
+
+    public function test_default_team_can_be_renamed_but_not_deleted(): void
+    {
+        $admin = $this->companyAdmin();
+        $team = Team::factory()->create(['id_company' => $admin->id_company, 'name' => 'Administrativo']);
+        $team->forceFill(['is_default' => true])->save();
+
+        $this->actingAs($admin)->put(route('teams.update', $team), ['name' => 'Gerencia'])->assertSessionHasNoErrors();
+        $this->assertSame('Gerencia', $team->fresh()->name);
+
+        $this->actingAs($admin)->delete(route('teams.destroy', $team))->assertForbidden();
+        $this->assertNotSoftDeleted($team);
+    }
 }

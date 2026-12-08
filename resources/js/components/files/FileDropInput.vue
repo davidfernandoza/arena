@@ -52,7 +52,14 @@ function clear(): void {
     sync([]);
 }
 
-defineExpose({ clear });
+/**
+ * Agrega archivos desde afuera (ej. soltados en cualquier parte del chat de comentarios).
+ */
+function add(files: File[]): void {
+    sync([...selected.value, ...files]);
+}
+
+defineExpose({ clear, add });
 </script>
 
 <template>

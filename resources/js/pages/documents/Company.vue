@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
  * Módulo "Documentos" del menú principal (bloque W): todos los documentos que la
- * persona puede ver, de sus proyectos y de las áreas de documentos de la empresa.
- * - Izquierda: empresa (solo super-administrador), áreas de la empresa con carpetas
- *   y proyectos con sus carpetas.
+ * persona puede ver, de sus proyectos y de las carpetas de documentos de la empresa.
+ * - Izquierda: empresa (solo super-administrador), carpetas de la empresa con subcarpetas
+ *   y proyectos con sus subcarpetas.
  * - Derecha: buscador y tabla. Clic en un archivo = verlo en línea.
- * - Quien administra documentos crea/edita áreas y decide quién las ve.
+ * - Quien administra documentos crea/edita carpetas y decide quién las ve.
  */
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { useDebounceFn } from '@vueuse/core';
@@ -98,7 +98,7 @@ const onSearch = useDebounceFn(
     300,
 );
 
-// Nombre de cada carpeta y de cada proyecto, para la columna "Ubicación".
+// Nombre de cada subcarpeta ("carpeta / subcarpeta") y de cada proyecto, para la columna "Ubicación".
 const folderNames = computed(
     () =>
         new Map<number, string>([
@@ -133,7 +133,7 @@ function location(row: DocumentRow): string {
         : 'Empresa';
 }
 
-// Subir: solo a una carpeta de un área de la empresa (las de proyecto se suben en el proyecto).
+// Subir: solo a una subcarpeta de una carpeta de la empresa (las de proyecto se suben en el proyecto).
 const companyFolderIds = computed(
     () =>
         new Set(
@@ -232,8 +232,8 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
                                 v-if="canManage"
                                 type="button"
                                 class="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                                aria-label="Nueva área de documentos"
-                                title="Nueva área de documentos"
+                                aria-label="Nueva carpeta"
+                                title="Nueva carpeta"
                                 @click="openArea(null)"
                             >
                                 <Plus class="size-4" />
@@ -243,7 +243,7 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
                             v-if="!areas.length"
                             class="ml-3 px-2 text-xs text-muted-foreground"
                         >
-                            No hay áreas de la empresa que puedas ver.
+                            No hay carpetas de la empresa que puedas ver.
                         </p>
                         <div
                             v-for="area in areas"
@@ -303,9 +303,9 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
                             >
                                 <Input
                                     name="name"
-                                    placeholder="Nueva carpeta"
+                                    placeholder="Nueva subcarpeta"
                                     class="h-7 text-xs"
-                                    :aria-label="`Nueva carpeta en ${area.name}`"
+                                    :aria-label="`Nueva subcarpeta en ${area.name}`"
                                     required
                                 />
                                 <Button
@@ -314,7 +314,7 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
                                     variant="ghost"
                                     class="size-7"
                                     :disabled="processing"
-                                    aria-label="Crear carpeta"
+                                    aria-label="Crear subcarpeta"
                                 >
                                     <FolderPlus class="size-3.5" />
                                 </Button>
@@ -393,7 +393,7 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
                         class="ml-auto"
                         @click="uploadOpen = true"
                     >
-                        <Upload /> Subir a esta carpeta
+                        <Upload /> Subir a esta subcarpeta
                     </Button>
                 </div>
 
@@ -443,12 +443,8 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
 
     <FormDialog
         v-model:open="areaOpen"
-        :title="
-            editingArea
-                ? 'Editar área de documentos'
-                : 'Nueva área de documentos'
-        "
-        description="Áreas de la empresa para documentos administrativos (no son de un proyecto)."
+        :title="editingArea ? 'Editar carpeta' : 'Nueva carpeta'"
+        description="Carpetas de la empresa para documentos administrativos (no son de un proyecto)."
     >
         <Form
             v-bind="
@@ -541,18 +537,18 @@ const navButton = 'truncate rounded-md px-2 py-1 text-left hover:bg-muted';
                 <ConfirmDelete
                     v-if="editingArea && can('areas.delete')"
                     :action="CompanyAreaController.destroy(editingArea.id)"
-                    title="¿Eliminar esta área de documentos?"
-                    description="Sus carpetas y archivos dejarán de verse."
+                    title="¿Eliminar esta carpeta?"
+                    description="Sus subcarpetas y archivos dejarán de verse."
                 >
                     <Button
                         type="button"
                         variant="ghost"
                         class="text-destructive"
-                        >Eliminar área</Button
+                        >Eliminar carpeta</Button
                     >
                 </ConfirmDelete>
                 <Button type="submit" class="ml-auto" :disabled="processing">{{
-                    editingArea ? 'Guardar' : 'Crear área'
+                    editingArea ? 'Guardar' : 'Crear carpeta'
                 }}</Button>
             </div>
         </Form>

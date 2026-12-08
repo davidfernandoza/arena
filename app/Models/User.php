@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Actions\Auth\OneTimeCode;
+use App\Casts\Lowercase;
+use App\Casts\NameCase;
 use App\Enums\DocumentType;
 use App\Enums\NotificationEvent;
 use App\Models\Concerns\RecordsActivity;
@@ -39,6 +41,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property bool $must_change_password
  * @property string $email
  * @property CarbonImmutable|null $email_verified_at
+ * @property CarbonImmutable|null $welcomed_at cuándo vio el modal de bienvenida (null = no lo ha visto).
  * @property string $password
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -63,7 +66,10 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected function casts(): array
     {
         return [
+            'full_name' => NameCase::class.':person',
+            'email' => Lowercase::class,
             'email_verified_at' => 'datetime',
+            'welcomed_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'preferences' => 'array',

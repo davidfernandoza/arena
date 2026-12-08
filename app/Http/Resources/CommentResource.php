@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Comment;
 use App\Models\User;
+use App\Support\RichText;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,7 +22,8 @@ class CommentResource extends JsonResource
 
         return [
             'id' => $this->id,
-            'comment' => $this->comment,
+            // HTML limpio; los comentarios viejos en texto plano se pasan a párrafos.
+            'comment' => RichText::fromStored($this->comment),
             'author' => $this->whenLoaded('author', fn () => $this->author?->toRef()),
             'created_at' => $this->created_at?->toIso8601String(),
             'created_at_diff' => $this->created_at?->diffForHumans(),

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { useDebounceFn } from '@vueuse/core';
-import { FileText, FolderPlus, Search, Upload } from '@lucide/vue';
+import { FileText, FolderPlus, FolderTree, Search, Upload } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AreaController from '@/actions/App/Http/Controllers/AreaController';
 import GroupController from '@/actions/App/Http/Controllers/GroupController';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
@@ -59,6 +60,12 @@ const folderOptions = computed(() =>
 const uploadOpen = ref(false);
 const uploadFolder = ref<number | null>(null);
 const newFolderArea = ref<number | null>(props.folders[0]?.id ?? null);
+
+/** Carpeta recién creada: queda elegida para crear su primera subcarpeta. */
+function onAreaCreated(): void {
+    const ids = props.folders.map((area) => area.id);
+    newFolderArea.value = ids.length ? Math.max(...ids) : null;
+}
 
 function openUpload(): void {
     uploadFolder.value =
@@ -137,13 +144,13 @@ const originOptions = [
                     v-slot="{ errors, processing }"
                 >
                     <span class="text-xs font-semibold text-muted-foreground"
-                        >Nueva carpeta</span
+                        >Nueva subcarpeta</span
                     >
                     <select
                         v-if="folders.length > 1"
                         v-model="newFolderArea"
                         name="id_area"
-                        aria-label="Área de documentos"
+                        aria-label="Carpeta"
                         class="h-9 rounded-md border border-input bg-transparent px-2 text-sm dark:bg-input/30"
                     >
                         <option
@@ -162,7 +169,7 @@ const originOptions = [
                     />
                     <Input
                         name="name"
-                        placeholder="Nombre de la carpeta"
+                        placeholder="Nombre de la subcarpeta"
                         required
                     />
                     <InputError :message="errors.name ?? errors.id_area" />
@@ -172,15 +179,44 @@ const originOptions = [
                         variant="outline"
                         :disabled="processing"
                     >
-                        <FolderPlus /> Crear carpeta
+                        <FolderPlus /> Crear subcarpeta
+                    </Button>
+                </Form>
+
+                <!-- Nueva carpeta (en Documentos, un área tipo "document" se llama carpeta y
+                     sus grupos, subcarpetas) sin ir a la configuración del proyecto. -->
+                <Form
+                    v-if="can('areas.create')"
+                    v-bind="AreaController.store.form(project.id)"
+                    class="flex flex-col gap-2 border-t pt-3"
+                    reset-on-success
+                    :on-success="onAreaCreated"
+                    v-slot="{ errors, processing }"
+                >
+                    <span class="text-xs font-semibold text-muted-foreground"
+                        >Nueva carpeta</span
+                    >
+                    <input type="hidden" name="type" value="document" />
+                    <Input
+                        name="name"
+                        placeholder="Nombre de la carpeta (ej. Contratos)"
+                        required
+                    />
+                    <InputError :message="errors.name ?? errors.type" />
+                    <Button
+                        type="submit"
+                        size="sm"
+                        variant="outline"
+                        :disabled="processing"
+                    >
+                        <FolderTree /> Crear carpeta
                     </Button>
                 </Form>
                 <p
                     v-else-if="!folders.length"
                     class="text-xs text-muted-foreground"
                 >
-                    Para tener carpetas, crea un área de tipo "Documentos" en la
-                    configuración del proyecto.
+                    Este proyecto todavía no tiene carpetas.
                 </p>
             </aside>
 
@@ -224,7 +260,7 @@ const originOptions = [
                         class="ml-auto"
                         @click="openUpload"
                     >
-                        <Upload /> Subir a carpeta
+                        <Upload /> Subir documentos
                     </Button>
                 </div>
 
@@ -266,7 +302,7 @@ const originOptions = [
             <SelectField
                 v-model="uploadFolder"
                 :options="folderOptions"
-                placeholder="Elegir carpeta"
+                placeholder="Elegir subcarpeta"
             />
             <FileUploader
                 v-if="uploadFolder"

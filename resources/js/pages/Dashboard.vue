@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import { AlarmClock, CalendarClock, CircleAlert, ListTodo } from '@lucide/vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import {
+    AlarmClock,
+    CalendarClock,
+    CalendarOff,
+    CircleAlert,
+    ListTodo,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
 import EntityName from '@/components/common/EntityName.vue';
@@ -33,8 +39,11 @@ type DashboardSprint = {
     closed_count: number;
 };
 
-defineProps<{
-    stats: { open: number; overdue: number; due_soon: number };
+type DashboardFilter = 'overdue' | 'due_soon' | 'no_date';
+
+const props = defineProps<{
+    stats: { open: number; overdue: number; due_soon: number; no_date: number };
+    filter: DashboardFilter | null;
     tasks: DashboardTask[];
     sprints: DashboardSprint[];
     due_soon_days: number;
@@ -49,6 +58,64 @@ defineOptions({
 const page = usePage();
 const firstName = computed(() => page.props.auth.user.full_name.split(' ')[0]);
 const roles = computed(() => page.props.auth.user.roles ?? []);
+
+/** Tarjetas del resumen; key = filtro de "Mis tareas" (null = todas las abiertas). */
+const cards = computed(() => {
+    const days = props.due_soon_days;
+
+    return [
+        {
+            key: null,
+            label: 'Mis tareas abiertas',
+            hint: 'En proceso, sin cerrar',
+            count: props.stats.open,
+            icon: ListTodo,
+            color: 'text-primary',
+        },
+        {
+            key: 'overdue' as const,
+            label: 'Vencidas',
+            count: props.stats.overdue,
+            icon: CircleAlert,
+            color: 'text-destructive',
+        },
+        {
+            key: 'due_soon' as const,
+            label: 'Próximas a vencer',
+            hint: days === 1 ? 'Falta 1 día' : `Faltan ${days} días`,
+            count: props.stats.due_soon,
+            icon: AlarmClock,
+            color: 'text-amber-500',
+        },
+        {
+            key: 'no_date' as const,
+            label: 'Sin fecha de cierre',
+            count: props.stats.no_date,
+            icon: CalendarOff,
+            color: 'text-muted-foreground',
+        },
+    ];
+});
+
+const activeCard = computed(
+    () =>
+        cards.value.find((card) => card.key === props.filter) ?? cards.value[0],
+);
+
+/** Filtra "Mis tareas" desde el servidor; tocar la tarjeta activa quita el filtro. */
+function applyFilter(key: DashboardFilter | null): void {
+    const next = props.filter === key ? null : key;
+    router.get(
+        dashboard({ query: next ? { filter: next } : {} }).url,
+        {},
+        {
+            only: ['tasks', 'filter'],
+            preserveScroll: true,
+            preserveState: true,
+            replace: true,
+        },
+    );
+}
 
 const progress = (sprint: DashboardSprint): number => {
     const total = sprint.open_count + sprint.closed_count;
@@ -83,42 +150,59 @@ const progress = (sprint: DashboardSprint): number => {
             </div>
         </Heading>
 
-        <section class="grid gap-4 sm:grid-cols-3" aria-label="Resumen">
-            <div class="flex items-center gap-4 rounded-xl border p-4">
-                <ListTodo class="size-8 text-primary" />
+        <!-- Cada tarjeta es un botón que filtra "Mis tareas" (otra vez = quitar filtro). -->
+        <section
+            class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            aria-label="Resumen"
+        >
+            <button
+                v-for="card in cards"
+                :key="card.key ?? 'open'"
+                type="button"
+                class="flex items-center gap-4 rounded-xl border p-4 text-left transition hover:bg-muted/50"
+                :class="{
+                    'bg-muted/50 ring-2 ring-primary': filter === card.key,
+                }"
+                :aria-pressed="filter === card.key"
+                @click="applyFilter(card.key)"
+            >
+                <component
+                    :is="card.icon"
+                    class="size-8 shrink-0"
+                    :class="card.color"
+                />
                 <div>
-                    <p class="text-2xl font-semibold">{{ stats.open }}</p>
+                    <p class="text-2xl font-semibold">{{ card.count }}</p>
                     <p class="text-sm text-muted-foreground">
-                        Mis tareas abiertas
+                        {{ card.label }}
+                        <br v-if="card.hint" />
+                        <span v-if="card.hint" class="text-xs">{{
+                            card.hint
+                        }}</span>
                     </p>
                 </div>
-            </div>
-            <div class="flex items-center gap-4 rounded-xl border p-4">
-                <CircleAlert class="size-8 text-destructive" />
-                <div>
-                    <p class="text-2xl font-semibold">{{ stats.overdue }}</p>
-                    <p class="text-sm text-muted-foreground">Vencidas</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-4 rounded-xl border p-4">
-                <AlarmClock class="size-8 text-amber-500" />
-                <div>
-                    <p class="text-2xl font-semibold">{{ stats.due_soon }}</p>
-                    <p class="text-sm text-muted-foreground">
-                        Vencen en {{ due_soon_days }} días
-                    </p>
-                </div>
-            </div>
+            </button>
         </section>
 
         <div class="grid gap-6 lg:grid-cols-[2fr_1fr]">
             <section class="flex flex-col gap-3">
-                <h2 class="font-semibold">Mis tareas</h2>
+                <h2 class="font-semibold">
+                    Mis tareas
+                    <span
+                        v-if="activeCard.key"
+                        class="font-normal text-muted-foreground"
+                        >· {{ activeCard.label }}</span
+                    >
+                </h2>
                 <p
                     v-if="tasks.length === 0"
                     class="rounded-xl border p-8 text-center text-sm text-muted-foreground"
                 >
-                    No tienes tareas abiertas como responsable. 🎉
+                    {{
+                        activeCard.key
+                            ? 'No hay tareas en este grupo.'
+                            : 'No tienes tareas abiertas como responsable. 🎉'
+                    }}
                 </p>
                 <ul v-else class="divide-y rounded-xl border">
                     <li v-for="task in tasks" :key="task.id">
@@ -196,17 +280,21 @@ const progress = (sprint: DashboardSprint): number => {
                     "
                     class="flex flex-col gap-2 rounded-xl border p-4 hover:bg-muted/50"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-medium">{{ sprint.name }}</span>
+                    <!-- Proyecto del sprint, visible arriba. -->
+                    <div
+                        v-if="sprint.project"
+                        class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+                    >
+                        <span class="shrink-0 font-medium">Proyecto:</span>
                         <EntityName
-                            v-if="sprint.project"
                             kind="project"
                             :name="sprint.project.name"
                             :avatar="sprint.project.avatar"
                             size="size-4"
-                            class="text-xs text-muted-foreground"
+                            class="min-w-0 truncate"
                         />
                     </div>
+                    <span class="font-medium">{{ sprint.name }}</span>
                     <p class="text-xs text-muted-foreground">
                         {{ sprint.start_date }} → {{ sprint.end_date }}
                         <template v-if="sprint.days_left !== null">

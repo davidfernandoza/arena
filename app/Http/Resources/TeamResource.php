@@ -20,6 +20,8 @@ class TeamResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'avatar' => $this->avatarUrl(),
+            // Team por defecto ("Administrativo"): no se puede borrar.
+            'is_default' => (bool) $this->is_default,
             'id_company' => $this->id_company,
             'company' => new CompanyResource($this->whenLoaded('company')),
             'users' => $this->whenLoaded('users', fn () => $this->users->map->only(['id', 'full_name'])),

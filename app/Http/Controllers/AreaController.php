@@ -11,9 +11,11 @@ use App\Models\Area;
 use App\Models\Group;
 use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -45,15 +47,20 @@ class AreaController extends Controller
      */
     public function store(AreaRequest $request, Project $project, StartSprint $startSprint): RedirectResponse
     {
-        DB::transaction(function () use ($request, $project, $startSprint): void {
-            $area = $project->areas()->create($request->validated());
+        $area = DB::transaction(function () use ($request, $project, $startSprint): Area {
+            $area = $project->areas()->create($request->safe()->except('sprint_start'));
 
+            // El Sprint 1 empieza el día elegido (o hoy); desde ahí se calculan los demás.
             if ($area->type === AreaType::Sprint) {
-                $startSprint->handle($area, 1, Date::now());
+                $start = $request->validated('sprint_start');
+                $startSprint->handle($area, 1, $start ? Date::parse($start)->startOfDay() : Date::now());
             }
+
+            return $area;
         });
 
-        return $this->backWithSuccess('Área creada.');
+        // En Documentos las áreas tipo "document" se llaman carpetas.
+        return $this->backWithSuccess($area->type === AreaType::Document ? 'Carpeta creada.' : 'Área creada.');
     }
 
     public function update(AreaRequest $request, Project $project, Area $area): RedirectResponse
@@ -95,6 +102,65 @@ class AreaController extends Controller
      * A quién llama este método y para qué:
      * - CloseSprint::handle().
      */
+    /**
+     * Qué hace (simple):
+     * - "+" de la lista de sprints: empieza un sprint nuevo. Si hay uno en curso se cierra y
+     *   empieza el siguiente; si el área no tiene sprints, crea el Sprint 1.
+     *
+     * Paso a paso:
+     * - Revisa permiso (editar grupos del proyecto) y que el área sea de sprints.
+     * - Valida el día de inicio (no antes del inicio del sprint actual).
+     * - CloseSprint::handle() con ese día: el actual queda cerrado ese día y el nuevo empieza
+     *   ahí (su fin = inicio + días del sprint; los siguientes se calculan desde ahí).
+     * - Vuelve con aviso.
+     *
+     * Parámetros:
+     * - $request: start_date (día de inicio del nuevo sprint) y out_groups (grupos de copia;
+     *   el formulario trae el del área; vacío = sin copia).
+     * - $project: proyecto (ruta).
+     * - $area: área de sprints.
+     * - $closeSprint: acción que cierra y abre sprints (avisa al proyecto).
+     *
+     * Retorna:
+     * - RedirectResponse: back con aviso.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta POST /projects/{project}/areas/{area}/sprints ("+" en el panel de tareas y en
+     *   la configuración de áreas).
+     *
+     * A quién llama este método y para qué:
+     * - CloseSprint::handle().
+     */
+    public function startSprint(Request $request, Project $project, Area $area, CloseSprint $closeSprint): RedirectResponse
+    {
+        Gate::authorize('update', [Group::class, $project]);
+
+        if ($area->type !== AreaType::Sprint || $area->id_project !== $project->id) {
+            throw ValidationException::withMessages(['area' => 'Esta área no es de sprints.']);
+        }
+
+        // Día de inicio: no antes de que empezó el sprint actual.
+        $currentStart = $area->groups()->reorder()->whereNotNull('sprint_number')->orderByDesc('sprint_number')->value('start_date');
+        // Grupos de copia: secciones del proyecto que no son sprints (vacío = sin copia).
+        $copyable = $project->groups()->whereNull('sprint_number')->pluck('groups.id')->all();
+        $data = $request->validate(
+            [
+                'start_date' => ['required', 'date', ...($currentStart ? ['after_or_equal:'.Date::parse($currentStart)->toDateString()] : [])],
+                'out_groups' => ['array'],
+                'out_groups.*' => ['integer', 'distinct', Rule::in($copyable)],
+            ],
+            ['start_date.after_or_equal' => 'El nuevo sprint no puede empezar antes que el sprint actual.'],
+            ['start_date' => 'día de inicio', 'out_groups.*' => 'grupo de copia'],
+        );
+
+        $next = $closeSprint->handle($area, null, Date::parse($data['start_date'])->startOfDay());
+
+        // El grupo de copia elegido (precargado con el del área) reemplaza al por defecto.
+        $next?->syncPivot($next->outGroups(), array_map('intval', $data['out_groups'] ?? []));
+
+        return $this->backWithSuccess($next === null ? 'No se pudo empezar el sprint.' : "Empieza {$next->name}.");
+    }
+
     public function closeSprint(Project $project, Area $area, Group $group, CloseSprint $closeSprint): RedirectResponse
     {
         Gate::authorize('update', [Group::class, $project]);

@@ -12,12 +12,17 @@ import MultiSelect from '@/components/common/MultiSelect.vue';
 import SelectField from '@/components/common/SelectField.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import MemberCount from '@/components/teams/MemberCount.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
+import { useMe } from '@/composables/useMe';
 import type { Paginated, SelectOption, TeamRow } from '@/types';
+
+const { withMe } = useMe();
 
 const props = defineProps<{
     teams: Paginated<TeamRow>;
@@ -67,8 +72,11 @@ const leaderOptions = computed(() =>
     props.userOptions.filter((user) => members.value.includes(user.value)),
 );
 
-const leaderName = (row: TeamRow): string | undefined =>
-    row.users.find((user) => user.id === row.id_leader)?.full_name;
+const leaderName = (row: TeamRow): string | undefined => {
+    const leader = row.users.find((user) => user.id === row.id_leader);
+
+    return leader ? withMe(leader.full_name, leader.id) : undefined;
+};
 
 const memberOptions = computed(() =>
     companyId.value === null
@@ -99,19 +107,23 @@ const memberOptions = computed(() =>
                     <EntityAvatar
                         :src="row.avatar"
                         :name="row.name"
-                        :icon="UsersRound"
                         size="size-7"
                     />
                     {{ row.name }}
+                    <Badge
+                        v-if="row.is_default"
+                        variant="secondary"
+                        title="Team por defecto de la empresa: se puede renombrar, no eliminar."
+                        >Por defecto</Badge
+                    >
                 </span>
             </template>
             <template #cell-users="{ row }">
-                <span class="text-muted-foreground">
-                    {{
-                        row.users.map((user) => user.full_name).join(', ') ||
-                        'Sin miembros'
-                    }}
-                </span>
+                <MemberCount
+                    :names="
+                        row.users.map((user) => withMe(user.full_name, user.id))
+                    "
+                />
             </template>
             <template #cell-leader="{ row }">
                 <span v-if="leaderName(row)" class="flex items-center gap-1">
@@ -132,7 +144,7 @@ const memberOptions = computed(() =>
                     <Pencil />
                 </Button>
                 <ConfirmDelete
-                    v-if="can('teams.delete')"
+                    v-if="can('teams.delete') && !row.is_default"
                     :action="TeamController.destroy(row.id)"
                     title="¿Eliminar este team?"
                 >
@@ -175,8 +187,8 @@ const memberOptions = computed(() =>
                 <ImageCropField
                     :key="editing?.avatar ?? 'sin-imagen'"
                     name="avatar"
-                    shape="square"
                     :icon="UsersRound"
+                    shape="square"
                     :current="editing?.avatar ?? null"
                     :fallback="editing?.name ?? ''"
                 />

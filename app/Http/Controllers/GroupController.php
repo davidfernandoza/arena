@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AreaType;
 use App\Http\Requests\GroupRequest;
 use App\Models\Group;
 use App\Models\Project;
@@ -16,12 +17,15 @@ class GroupController extends Controller
 {
     public function store(GroupRequest $request, Project $project): RedirectResponse
     {
-        DB::transaction(function () use ($request): void {
+        $group = DB::transaction(function () use ($request): Group {
             $group = Group::create($request->safe()->only(['id_area', 'name', 'description']));
             $group->syncPivot($group->outGroups(), $request->validated('out_groups', []));
+
+            return $group;
         });
 
-        return $this->backWithSuccess('Grupo creado.');
+        // En Documentos los grupos de un área tipo "document" se llaman subcarpetas.
+        return $this->backWithSuccess($group->area?->type === AreaType::Document ? 'Subcarpeta creada.' : 'Grupo creado.');
     }
 
     public function update(GroupRequest $request, Project $project, Group $group): RedirectResponse

@@ -57,25 +57,31 @@ class CloseSprint
      * - Group::syncPivot(): copiar dependencias.
      * - NotifyProjectEvent::forProject(): avisos de sprint.
      */
-    public function handle(Area $area, ?int $expectedSprintId = null): ?Group
+    public function handle(Area $area, ?int $expectedSprintId = null, ?CarbonImmutable $startsAt = null): ?Group
     {
         $closed = null;
 
-        $next = DB::transaction(function () use ($area, $expectedSprintId, &$closed): ?Group {
+        $next = DB::transaction(function () use ($area, $expectedSprintId, $startsAt, &$closed): ?Group {
             Area::query()->whereKey($area->id)->lockForUpdate()->first();
 
             $current = $area->groups()->reorder()->whereNotNull('sprint_number')->orderByDesc('sprint_number')->first();
             $now = Date::now();
 
             if ($current === null) {
-                return $this->startSprint->handle($area, 1, $now);
+                return $this->startSprint->handle($area, 1, $startsAt ?? $now);
             }
 
             if ($expectedSprintId !== null && $current->id !== $expectedSprintId) {
                 return null;
             }
 
-            if ($current->end_date !== null && $current->end_date->lessThan($now)) {
+            if ($startsAt !== null) {
+                // Día de inicio elegido ("+" de sprints): el actual se cierra ese día (si
+                // terminaba después) y el nuevo empieza ahí.
+                if ($current->end_date === null || $current->end_date->greaterThan($startsAt)) {
+                    $current->update(['end_date' => $startsAt]);
+                }
+            } elseif ($current->end_date !== null && $current->end_date->lessThan($now)) {
                 // Venció: queda cerrado en su fecha; el nuevo arranca en el periodo de hoy (bloque J).
                 $startsAt = $this->catchUpStart($current->end_date, (int) $area->sprint_days, $now);
             } else {
@@ -87,7 +93,10 @@ class CloseSprint
             $closed = $current;
 
             $next = $this->startSprint->handle($area, (int) $current->sprint_number + 1, $startsAt);
-            $next->syncPivot($next->outGroups(), $current->outGroups()->pluck('groups.id')->all());
+            // Sin grupo de copia por defecto en el área, hereda la copia del sprint anterior.
+            if ($area->id_copy_group === null) {
+                $next->syncPivot($next->outGroups(), $current->outGroups()->pluck('groups.id')->all());
+            }
 
             return $next;
         });

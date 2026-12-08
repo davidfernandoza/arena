@@ -87,6 +87,12 @@ class HandleInertiaRequests extends Middleware
             'documentTypes' => fn (): array => DocumentType::options(),
             // Campanita (bloque A): avisos sin leer de la persona.
             'unreadNotifications' => fn (): int => $user?->unreadNotifications()->count() ?? 0,
+            // Modal de bienvenida: una sola vez por persona, cuando ya terminó el registro
+            // (asistente de empresa o invitación) y ya cambió la contraseña si se le pedía.
+            'showWelcome' => fn (): bool => $user !== null
+                && $user->welcomed_at === null
+                && ! $user->must_change_password
+                && ! $user->needsOnboarding(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

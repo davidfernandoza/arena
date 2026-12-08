@@ -20,6 +20,7 @@ class TaskFilterRequest extends FormRequest
     {
         return [
             'group' => ['nullable', 'integer'],
+            'sprint' => ['nullable', 'integer'],
             'status' => ['nullable', 'integer'],
             'closed' => ['nullable', Rule::in(['open', 'closed'])],
             'priority' => ['nullable', Rule::enum(TaskPriority::class)],
@@ -39,6 +40,7 @@ class TaskFilterRequest extends FormRequest
     {
         return [
             'group' => $this->filled('group') ? $this->integer('group') : null,
+            'sprint' => $this->filled('sprint') ? $this->integer('sprint') : null,
             'status' => $this->filled('status') ? $this->integer('status') : null,
             'closed' => $this->filled('closed') ? $this->string('closed')->toString() : null,
             'priority' => $this->filled('priority') ? $this->string('priority')->toString() : null,

@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\Status;
 use App\Models\Team;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Listas de opciones para selects/multiselects del frontend, siempre respetando
@@ -55,7 +56,7 @@ class SelectOptions
      *
      * Paso a paso:
      * - Usa User::visibleTo() (su empresa, o todas si es de plataforma).
-     * - Ordena por nombre.
+     * - Ordena por nombre y marca al actor con "(Yo)" en su etiqueta.
      *
      * Parámetros:
      * - $actor: usuario logueado.
@@ -69,12 +70,19 @@ class SelectOptions
      * A quién llama este método y para qué:
      * - User::scopeVisibleTo(): filtra por empresa.
      *
-     * @return array<int, array{value: int, label: string, company_id: int}>
+     * @return array<int, array{value: int, label: string, company_id: int, avatar: string|null}>
      */
     public static function users(User $actor): array
     {
-        return User::query()->visibleTo($actor)->orderBy('full_name')->get(['id', 'full_name', 'id_company'])
-            ->map(fn (User $user): array => ['value' => $user->id, 'label' => $user->full_name, 'company_id' => $user->id_company])
+        return User::query()->visibleTo($actor)->orderBy('full_name')->get(['id', 'full_name', 'id_company', 'id_avatar_file'])
+            // El usuario con sesión se marca con "(Yo)" en las listas de personas.
+            ->map(fn (User $user): array => [
+                'value' => $user->id,
+                'label' => $user->id === $actor->id ? $user->full_name.' (Yo)' : $user->full_name,
+                'company_id' => $user->id_company,
+                // Foto para los selectores con avatar (filtro de responsable, etc.).
+                'avatar' => $user->avatarUrl(),
+            ])
             ->values()->all();
     }
 
@@ -85,12 +93,14 @@ class SelectOptions
      * Paso a paso:
      * - Consulta Team (CompanyScope filtra la empresa) con su líder.
      * - Agrega el nombre del líder (o null) para mostrarlo al asignar teams a un proyecto.
+     * - Agrega los nombres de miembros e invitados pendientes (Team::memberNames()) para
+     *   mostrar cuántos son al elegir el team.
      *
      * Parámetros:
      * - Ninguno.
      *
      * Retorna:
-     * - array<array{value:int,label:string,company_id:int,leader:string|null}>.
+     * - array<array{value:int,label:string,avatar:string|null,company_id:int,leader:string|null,members:list<string>}>.
      *
      * Quién llama a este método y para qué:
      * - UserController::index(): elegir teams del usuario.
@@ -99,11 +109,11 @@ class SelectOptions
      * A quién llama este método y para qué:
      * - Team (con CompanyScope) y Team::leaders().
      *
-     * @return array<int, array{value: int, label: string, company_id: int, leader: string|null}>
+     * @return array<int, array{value: int, label: string, avatar: string|null, company_id: int, leader: string|null, members: list<string>}>
      */
     public static function teams(): array
     {
-        return Team::query()->with('leaders:id,full_name')->orderBy('name')->get(['id', 'name', 'id_company', 'id_avatar_file'])
+        return Team::query()->with(['leaders:id,full_name', ...Team::MEMBER_RELATIONS])->orderBy('name')->get(['id', 'name', 'id_company', 'id_avatar_file'])
             ->map(fn (Team $team): array => [
                 'value' => $team->id,
                 'label' => $team->name,
@@ -111,6 +121,8 @@ class SelectOptions
                 'avatar' => $team->avatarUrl(),
                 'company_id' => $team->id_company,
                 'leader' => $team->leaders->first()?->full_name,
+                // Miembros e invitados sin aceptar: "N miembros" con sus primeros nombres en el title (MemberCount).
+                'members' => $team->memberNames(Auth::id()),
             ])
             ->values()->all();
     }

@@ -24,6 +24,7 @@ class TaskResource extends JsonResource
             'description' => $this->whenLoaded('files', fn () => $this->description),
             'priority' => $this->priority->value,
             'id_status' => $this->id_status,
+            'id_parent' => $this->id_parent,
             'start_date' => $this->start_date?->toDateString(),
             'end_date' => $this->end_date?->toDateString(),
             'hours' => $this->hours,

@@ -78,6 +78,94 @@ class TaskManagementTest extends TestCase
         $this->assertEqualsCanonicalizing([$sprint->id, $this->backlog->id], $task->groups()->pluck('groups.id')->all());
     }
 
+    public function test_quick_create_with_only_title_in_a_status(): void
+    {
+        $member = $this->member();
+        $this->setUpProject($member);
+        $this->joinProjectTeam($member);
+        $status = $this->project->statuses()->orderByDesc('position')->first();
+
+        // Lo que envía QuickTaskInput: título, estado de la sección, prioridad normal y grupo actual.
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), [
+            'name' => 'Llamar al cliente',
+            'id_status' => $status->id,
+            'priority' => 'normal',
+            'groups' => [$this->backlog->id],
+        ])->assertSessionHasNoErrors();
+
+        $task = Task::sole();
+        $this->assertSame($status->id, $task->id_status);
+        $this->assertSame([$this->backlog->id], $task->groups()->pluck('groups.id')->all());
+    }
+
+    public function test_subtask_is_created_under_a_task_and_deleted_with_it(): void
+    {
+        $member = $this->member();
+        $member->givePermissionTo('tasks.delete');
+        $this->setUpProject($member);
+        $this->joinProjectTeam($member);
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload());
+        $parent = Task::sole();
+
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload([
+            'name' => 'Subtarea', 'id_parent' => $parent->id, 'priority' => 'normal',
+        ]))->assertSessionHasNoErrors();
+        $subtask = Task::query()->where('id_parent', $parent->id)->sole();
+
+        // Hasta 3 niveles de subtareas: subtarea > sub-subtarea > nivel 3; el nivel 4 no.
+        $level = $subtask;
+        foreach ([2, 3] as $depth) {
+            $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload(['name' => "Nivel {$depth}", 'id_parent' => $level->id]))
+                ->assertSessionHasNoErrors();
+            $level = Task::query()->where('id_parent', $level->id)->sole();
+            $this->assertSame($depth, $level->depth());
+        }
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload(['id_parent' => $level->id]))
+            ->assertSessionHasErrors('id_parent');
+        $levelTwo = Task::query()->where('id_parent', $subtask->id)->sole();
+
+        // El padre no se cambia al editar.
+        $this->actingAs($member)->put(route('projects.tasks.update', [$this->project, $subtask]), ['id_parent' => $subtask->id, 'inline' => 1])
+            ->assertSessionHasErrors('id_parent');
+
+        $this->actingAs($member)->get(route('projects.tasks.index', $this->project))
+            ->assertInertia(fn (Assert $page) => $page->where('tasks', fn ($tasks) => collect($tasks)->contains(fn ($task) => $task['id'] === $subtask->id && $task['id_parent'] === $parent->id)));
+
+        // Detalle de la subtarea: su padre y solo SUS subtareas directas.
+        $this->actingAs($member)->get(route('projects.tasks.index', [$this->project, 'task' => $subtask->id]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('taskFamily.parent.id', $parent->id)
+                ->has('taskFamily.subtasks', 1)
+                ->where('taskFamily.subtasks.0.id', $levelTwo->id)
+                ->where('taskFamily.subtasks.0.subtasks_count', 1));
+
+        // Detalle de la principal: sin "parent", solo su subtarea directa.
+        $this->actingAs($member)->get(route('projects.tasks.index', [$this->project, 'task' => $parent->id]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('taskFamily.parent', null)
+                ->has('taskFamily.subtasks', 1)
+                ->where('taskFamily.subtasks.0.id', $subtask->id));
+
+        // Borrar la principal borra todos los niveles.
+        $this->actingAs($member)->delete(route('projects.tasks.destroy', [$this->project, $parent]));
+        $this->assertSoftDeleted($parent);
+        $this->assertSoftDeleted($subtask);
+        $this->assertSoftDeleted($levelTwo);
+        $this->assertSoftDeleted($level);
+    }
+
+    public function test_subtask_parent_must_be_in_the_same_project(): void
+    {
+        $member = $this->member();
+        $this->setUpProject($member);
+        $this->joinProjectTeam($member);
+        $other = Project::factory()->create(['id_company' => $member->id_company]);
+        $foreign = Task::factory()->create(['id_project' => $other->id, 'id_status' => $other->statuses()->create(['name' => 'X', 'position' => 0])->id]);
+
+        $this->actingAs($member)->post(route('projects.tasks.store', $this->project), $this->payload(['id_parent' => $foreign->id]))
+            ->assertSessionHasErrors('id_parent');
+    }
+
     public function test_removing_from_in_group_keeps_out_group_and_restores_without_duplicates(): void
     {
         $member = $this->member();

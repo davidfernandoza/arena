@@ -22,7 +22,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useFormDialog } from '@/composables/useFormDialog';
 import { usePermissions } from '@/composables/usePermissions';
+import { useMe } from '@/composables/useMe';
 import type { InvitationRow, Paginated, SelectOption, UserRow } from '@/types';
+
+const { withMe } = useMe();
 
 const props = defineProps<{
     users: Paginated<UserRow>;
@@ -129,7 +132,7 @@ function restore(user: UserRow): void {
             <template #cell-full_name="{ row }">
                 <span class="flex items-center gap-2">
                     <UserAvatar :user="row" size="size-7" />
-                    {{ row.full_name }}
+                    {{ withMe(row.full_name, row.id) }}
                 </span>
             </template>
             <template #cell-roles="{ row }">
@@ -203,6 +206,8 @@ function restore(user: UserRow): void {
             <InvitationList
                 :invitations="invitations"
                 :show-company="companyOptions.length > 0"
+                :role-options="roleOptions"
+                :team-options="teamOptions"
             />
         </section>
     </div>

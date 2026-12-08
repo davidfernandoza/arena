@@ -4,10 +4,12 @@
  * Arrastrar una tarjeta:
  * - sobre otra tarjeta → queda justo antes de ella (sirve para reordenar en la misma columna);
  * - sobre el espacio libre de una columna → queda al final.
+ * Al final de cada columna, QuickTaskInput crea una tarea con solo el título + Enter.
  */
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
+import QuickTaskInput from '@/components/tasks/QuickTaskInput.vue';
 import TaskCard from '@/components/tasks/TaskCard.vue';
 import type { StatusRow, TaskPriority, TaskRow } from '@/types';
 
@@ -16,6 +18,9 @@ const props = defineProps<{
     tasks: TaskRow[];
     statuses: StatusRow[];
     canUpdate: boolean;
+    canCreate: boolean;
+    /** Grupo de las tareas creadas con el campo rápido (null = no se puede crear rápido). */
+    quickGroupId: number | null;
     priorityLabel: (priority: TaskPriority) => string;
 }>();
 
@@ -101,6 +106,14 @@ function drop(statusId: number, beforeId: number | null): void {
             >
                 <TaskCard :task="task" :priority-label="priorityLabel" />
             </button>
+            <!-- Crear rápido al final de la columna: solo el título y Enter. -->
+            <QuickTaskInput
+                v-if="canCreate && quickGroupId !== null"
+                :project-id="projectId"
+                :status-id="column.status.id"
+                :status-name="column.status.name"
+                :group-ids="[quickGroupId]"
+            />
         </section>
     </div>
 </template>

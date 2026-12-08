@@ -80,7 +80,7 @@ class FormTest extends TestCase
 
         $this->post(route('forms.submit', $form->uuid), ['answers' => [$name->id => 'Pago falla']]);
 
-        $this->assertSame(['Bug:Login roto1', 'Bug:Pago falla2'], Task::orderBy('id')->pluck('name')->all());
+        $this->assertSame(['Bug:login roto1', 'Bug:pago falla2'], Task::orderBy('id')->pluck('name')->all());
         $task = Task::orderBy('id')->first();
         $this->assertSame(0, $task->users()->count(), 'Un invitado no queda como creador.');
         $this->assertSame([$form->id_group], $task->groups()->pluck('groups.id')->all());
@@ -285,7 +285,7 @@ class FormTest extends TestCase
 
         $copy = Form::whereKeyNot($form->id)->sole();
         $response->assertRedirect(route('forms.show', $copy));
-        $this->assertSame('Copia de Reporte de bug', $copy->name);
+        $this->assertSame('Copia de reporte de bug', $copy->name);
         $this->assertNotSame($form->uuid, $copy->uuid);
         $this->assertSame(0, $copy->task_counter);
         $this->assertTrue($copy->is_accepting_responses);

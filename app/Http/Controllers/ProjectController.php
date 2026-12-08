@@ -159,6 +159,12 @@ class ProjectController extends Controller
 
         $project->delete();
 
+        // Desde el asistente de empresa nueva se vuelve al mismo paso; desde otras pantallas,
+        // al listado (la configuración del proyecto borrado ya no existe).
+        if (str_starts_with(url()->previous(), route('onboarding.show'))) {
+            return $this->backWithSuccess('Proyecto eliminado.');
+        }
+
         return $this->redirectWithSuccess(route('projects.index'), 'Proyecto eliminado.');
     }
 }

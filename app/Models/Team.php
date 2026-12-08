@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasAvatar;
 use App\Models\Concerns\RecordsActivity;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id_company
  * @property string $name
  * @property int|null $id_avatar_file
+ * @property bool $is_default team por defecto de la empresa (no se borra)
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
@@ -29,6 +31,19 @@ class Team extends Model
 {
     /** @use HasFactory<TeamFactory> */
     use BelongsToCompany, HasAvatar, HasFactory, RecordsActivity, Searchable, SoftDeletes, SyncsSoftDeletePivots;
+
+    /**
+     * Nombres normalizados al guardar (ver App\Casts\NameCase).
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'name' => NameCase::class.':first',
+            'is_default' => 'boolean',
+        ];
+    }
 
     /**
      * Qué hace (simple):
@@ -86,6 +101,75 @@ class Team extends Model
     public function leaders(): BelongsToMany
     {
         return $this->users()->wherePivot('is_leader', true);
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Devuelve las invitaciones pendientes (aún sin aceptar) que meten a alguien en este team.
+     *   Esas personas todavía no son usuarios, pero ya cuentan como miembros "en camino".
+     *
+     * Paso a paso:
+     * - Cruza invitation_has_team (id_team -> id_invitation), ignorando vínculos borrados.
+     * - Deja solo las invitaciones sin aceptar (Invitation::pending()).
+     *
+     * Parámetros:
+     * - Ninguno.
+     *
+     * Retorna:
+     * - BelongsToMany<Invitation>: invitaciones pendientes del team.
+     *
+     * Quién llama a este método y para qué:
+     * - memberNames() (cargada con MEMBER_RELATIONS): contar miembros al elegir teams.
+     *
+     * A quién llama este método y para qué:
+     * - belongsToMany() + Invitation::pending().
+     *
+     * @return BelongsToMany<Invitation, $this>
+     */
+    public function pendingInvitations(): BelongsToMany
+    {
+        return $this->belongsToMany(Invitation::class, 'invitation_has_team', 'id_team', 'id_invitation')
+            ->withTimestamps()
+            ->wherePivotNull('deleted_at')
+            ->whereNull('invitations.accepted_at');
+    }
+
+    /**
+     * Relaciones a precargar antes de llamar a memberNames() (evita una consulta por team).
+     */
+    public const MEMBER_RELATIONS = ['users:id,full_name', 'pendingInvitations:id,full_name'];
+
+    /**
+     * Qué hace (simple):
+     * - Lista los nombres de quienes están en el team: miembros que ya entraron y personas
+     *   invitadas al team que todavía no aceptan.
+     *
+     * Paso a paso:
+     * - Toma los nombres de users (miembros activos); marca al usuario con sesión con "(Yo)".
+     * - Agrega los nombres de pendingInvitations (invitados sin aceptar).
+     *
+     * Parámetros:
+     * - $meId: id del usuario con sesión (opcional); su nombre lleva " (Yo)" al lado.
+     *   Usa las relaciones precargadas con MEMBER_RELATIONS.
+     *
+     * Retorna:
+     * - list<string>: nombres completos, primero los miembros y luego los invitados.
+     *
+     * Quién llama a este método y para qué:
+     * - SelectOptions::teams() y OnboardingController::show(): "N miembros" con title al
+     *   elegir los teams de un proyecto (MemberCount).
+     *
+     * A quién llama este método y para qué:
+     * - Relaciones users() y pendingInvitations().
+     *
+     * @return list<string>
+     */
+    public function memberNames(?int $meId = null): array
+    {
+        return [
+            ...$this->users->map(fn (User $user): string => $user->id === $meId ? $user->full_name.' (Yo)' : $user->full_name)->all(),
+            ...$this->pendingInvitations->pluck('full_name')->all(),
+        ];
     }
 
     /**

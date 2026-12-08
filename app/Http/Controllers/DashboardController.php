@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Dashboard\BuildDashboard;
 use App\Models\User;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,9 +15,9 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    public function __invoke(#[CurrentUser] User $actor, BuildDashboard $buildDashboard): Response
+    public function __invoke(Request $request, #[CurrentUser] User $actor, BuildDashboard $buildDashboard): Response
     {
         // Los roles llegan en auth.user.roles (HandleInertiaRequests).
-        return Inertia::render('Dashboard', $buildDashboard->handle($actor));
+        return Inertia::render('Dashboard', $buildDashboard->handle($actor, $request->string('filter')->value()));
     }
 }

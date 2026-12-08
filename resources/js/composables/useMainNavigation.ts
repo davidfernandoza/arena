@@ -1,8 +1,8 @@
 import {
+    Building,
     Building2,
     History,
     ClipboardList,
-    Bell,
     FileText,
     FolderKanban,
     LayoutGrid,
@@ -16,7 +16,7 @@ import ActivityController from '@/actions/App/Http/Controllers/ActivityControlle
 import CompanyController from '@/actions/App/Http/Controllers/CompanyController';
 import CompanyDocumentController from '@/actions/App/Http/Controllers/CompanyDocumentController';
 import FormController from '@/actions/App/Http/Controllers/FormController';
-import NotificationController from '@/actions/App/Http/Controllers/NotificationController';
+import MyCompanyController from '@/actions/App/Http/Controllers/MyCompanyController';
 import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
 import RoleController from '@/actions/App/Http/Controllers/RoleController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
@@ -41,7 +41,8 @@ import type { NavItem, NavSubItem } from '@/types';
  *
  * Quién lo usa:
  * - AppSidebar (layout con menú lateral) y AppHeader (layout con menú superior).
- *   Cada fase agrega aquí sus módulos. Empresas exige companies.view-all porque es
+ *   Cada fase agrega aquí sus módulos. "Mi empresa" (companyOnly) solo para roles de
+ *   compañía. Empresas exige companies.view-all porque es
  *   administración de plataforma. Roles usa roles.view: desde el bloque K una empresa
  *   administra sus propios roles.
  */
@@ -86,10 +87,12 @@ export function useMainNavigation() {
             permission: 'forms.view',
         },
         {
-            // Bloque A: historial de avisos de la persona (sin permiso: cada uno ve los suyos).
-            title: 'Notificaciones',
-            href: NotificationController.index(),
-            icon: Bell,
+            // Empresa propia (nombre y logo): solo roles de compañía; la edita el administrador.
+            title: 'Mi empresa',
+            href: MyCompanyController.show(),
+            icon: Building,
+            permission: 'companies.view',
+            companyOnly: true,
         },
         {
             title: 'Teams',
@@ -123,7 +126,14 @@ export function useMainNavigation() {
         },
     ];
 
+    // Usuario de plataforma = tiene companies.view-all (administra todas las empresas).
+    const isPlatform = (): boolean => can('companies.view-all');
+
     return computed(() =>
-        buildItems().filter((item) => !item.permission || can(item.permission)),
+        buildItems().filter(
+            (item) =>
+                (!item.permission || can(item.permission)) &&
+                (!item.companyOnly || !isPlatform()),
+        ),
     );
 }

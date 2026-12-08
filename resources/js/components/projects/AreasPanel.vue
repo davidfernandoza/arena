@@ -12,6 +12,7 @@ import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
 import MultiSelect from '@/components/common/MultiSelect.vue';
 import InputError from '@/components/InputError.vue';
+import NewSprintButton from '@/components/projects/NewSprintButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +27,13 @@ const props = defineProps<{
     areas: AreaRow[];
     areaTypes: { value: AreaType; label: string }[];
 }>();
+
+/** Hoy (YYYY-MM-DD, hora local): inicio por defecto del primer sprint. */
+const today = (() => {
+    const now = new Date();
+
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+})();
 
 const { can } = usePermissions();
 
@@ -42,6 +50,17 @@ const isCurrentSprint = (area: AreaRow, group: GroupRow): boolean =>
         Math.max(...area.groups.map((item) => item.sprint_number ?? 0));
 
 const allGroups = computed(() => props.areas.flatMap((area) => area.groups));
+/** Grupos de copia para sprints: secciones que no son sprints. */
+const copyOptions = computed(() =>
+    props.areas
+        .filter((area) => area.type !== 'sprint')
+        .flatMap((area) =>
+            area.groups.map((group) => ({
+                value: group.id,
+                label: `${area.name} / ${group.name}`,
+            })),
+        ),
+);
 const groupName = (id: number): string =>
     allGroups.value.find((group) => group.id === id)?.name ?? '';
 
@@ -128,6 +147,13 @@ const groupAction = computed(() =>
                     Sprints de {{ area.sprint_days }} días
                 </span>
                 <div class="ml-auto flex gap-1">
+                    <!-- "+ Sprint": pide el día de inicio; el actual se cierra ese día. -->
+                    <NewSprintButton
+                        v-if="area.type === 'sprint' && can('groups.update')"
+                        :project-id="projectId"
+                        :area="area"
+                        :copy-options="copyOptions"
+                    />
                     <Button
                         v-if="can('groups.create') && area.type !== 'sprint'"
                         variant="ghost"
@@ -166,7 +192,7 @@ const groupAction = computed(() =>
                 v-if="area.type === 'sprint' && area.groups.length === 0"
                 class="text-sm text-muted-foreground"
             >
-                Los sprints se crean automáticamente.
+                Los sprints se crean automáticamente, o con «+ Sprint».
             </p>
 
             <ul v-if="area.groups.length" class="divide-y rounded-lg border">
@@ -298,6 +324,47 @@ const groupAction = computed(() =>
                     required
                 />
                 <InputError :message="errors.sprint_days" />
+            </div>
+
+            <!-- Día de inicio del Sprint 1 (solo al crear); desde ahí se calculan los demás. -->
+            <div
+                v-if="areaType === 'sprint' && !areaSheet.editing.value"
+                class="grid gap-2"
+            >
+                <Label for="area-sprint-start">Inicio del primer sprint</Label>
+                <Input
+                    id="area-sprint-start"
+                    type="date"
+                    name="sprint_start"
+                    :default-value="today"
+                    required
+                />
+                <InputError :message="errors.sprint_start" />
+            </div>
+
+            <!-- Grupo de copia por defecto: todo sprint nuevo del área copia sus tareas ahí. -->
+            <div v-if="areaType === 'sprint'" class="grid gap-2">
+                <Label for="area-copy-group">Grupo de copia por defecto</Label>
+                <select
+                    id="area-copy-group"
+                    name="id_copy_group"
+                    class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm dark:bg-input/30"
+                    :value="areaSheet.editing.value?.id_copy_group ?? ''"
+                >
+                    <option value="">Sin copia</option>
+                    <option
+                        v-for="option in copyOptions"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </option>
+                </select>
+                <p class="text-xs text-muted-foreground">
+                    Cada sprint nuevo copia sus tareas a este grupo (se puede
+                    cambiar al crear el sprint).
+                </p>
+                <InputError :message="errors.id_copy_group" />
             </div>
 
             <div class="grid gap-2">

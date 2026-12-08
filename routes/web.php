@@ -17,6 +17,7 @@ use App\Http\Controllers\FormFieldController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\InvitationAcceptController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\MyCompanyController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\PreferenceController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\StatusController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -38,12 +40,15 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::get('f/{uuid}', [PublicFormController::class, 'show'])->whereUuid('uuid')->name('forms.fill');
 Route::post('f/{uuid}', [PublicFormController::class, 'submit'])->whereUuid('uuid')->middleware('throttle:forms-public')->name('forms.submit');
 
-// Aceptar invitación (sin sesión) con correo + código del correo; sin tokens en la URL.
-// Throttle para no probar códigos a lo loco.
-Route::middleware(['guest', 'throttle:invitations'])->group(function () {
+// Aceptar invitación: el botón del correo (enlace firmado) lleva a terminar el registro. Sin "guest":
+// si el equipo ya tiene una sesión abierta, show() la cierra para abrir la del invitado.
+// Throttle para limitar intentos.
+Route::middleware(['throttle:invitations'])->group(function () {
     Route::get('invitations/accept', [InvitationAcceptController::class, 'show'])->name('invitations.accept');
-    Route::post('invitations/accept/code', [InvitationAcceptController::class, 'verify'])->name('invitations.accept.verify');
     Route::post('invitations/accept', [InvitationAcceptController::class, 'store'])->name('invitations.accept.store');
+    // Botón del correo: enlace firmado que lleva directo a terminar el registro.
+    Route::get('invitations/accept/{id}', [InvitationAcceptController::class, 'link'])
+        ->whereNumber('id')->middleware('signed')->name('invitations.accept.link');
 });
 
 // Verificar el correo con el código que llega por email (reemplaza el enlace).
@@ -79,13 +84,17 @@ Route::middleware(['auth', 'verified', 'onboarding'])->group(function () {
     Route::get('onboarding', [OnboardingController::class, 'show'])->name('onboarding.show');
     Route::put('onboarding/profile', [OnboardingController::class, 'updateProfile'])->name('onboarding.profile');
     Route::put('onboarding/company', [OnboardingController::class, 'updateCompany'])->name('onboarding.company');
+    Route::put('onboarding/my-teams', [OnboardingController::class, 'updateMyTeams'])->name('onboarding.my-teams');
     Route::post('onboarding/next', [OnboardingController::class, 'next'])->name('onboarding.next');
     Route::post('onboarding/finish', [OnboardingController::class, 'finish'])->name('onboarding.finish');
 
-    Route::resource('invitations', InvitationController::class)->only(['store', 'destroy']);
+    Route::resource('invitations', InvitationController::class)->only(['store', 'update', 'destroy']);
     Route::post('invitations/{invitation}/resend', [InvitationController::class, 'resend'])->name('invitations.resend');
 
     Route::resource('companies', CompanyController::class)->only(['index', 'store', 'update', 'destroy']);
+    // "Mi empresa": la empresa propia para roles de compañía (el administrador la edita).
+    Route::get('my-company', [MyCompanyController::class, 'show'])->name('my-company.show');
+    Route::put('my-company', [MyCompanyController::class, 'update'])->name('my-company.update');
     Route::resource('roles', RoleController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('teams', TeamController::class)->only(['index', 'store', 'update', 'destroy']);
 
@@ -107,6 +116,8 @@ Route::middleware(['auth', 'verified', 'onboarding'])->group(function () {
 
     Route::get('activity', [ActivityController::class, 'index'])->name('activity.index');
     Route::patch('preferences', [PreferenceController::class, 'update'])->name('preferences.update');
+    // Modal de bienvenida: se marca como visto al cerrarlo (una sola vez por persona).
+    Route::post('welcome', [WelcomeController::class, 'store'])->name('welcome.store');
 
     // Notificaciones (bloque A): campanita y módulo. Cada uno solo toca sus avisos.
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
@@ -123,6 +134,7 @@ Route::middleware(['auth', 'verified', 'onboarding'])->group(function () {
     Route::scopeBindings()->group(function () {
         Route::resource('projects.statuses', StatusController::class)->only(['store', 'update', 'destroy']);
         Route::resource('projects.areas', AreaController::class)->only(['store', 'update', 'destroy']);
+        Route::post('projects/{project}/areas/{area}/sprints', [AreaController::class, 'startSprint'])->name('projects.areas.sprints.store');
         Route::post('projects/{project}/areas/{area}/sprints/{group}/close', [AreaController::class, 'closeSprint'])->name('projects.areas.sprints.close');
         Route::post('projects/{project}/areas/{area}/sprints/{group}/move-open-tasks', [AreaController::class, 'moveOpenTasks'])->name('projects.areas.sprints.move-open-tasks');
         Route::resource('projects.groups', GroupController::class)->only(['store', 'update', 'destroy']);

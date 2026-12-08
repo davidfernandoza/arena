@@ -51,7 +51,7 @@ class CommentController extends Controller
                 'id_user' => $actor->id,
                 'id_task' => $task->id,
                 'id_comment_response' => $request->validated('id_comment_response'),
-                'comment' => $request->validated('comment'),
+                'comment' => $request->cleanComment(),
             ]);
 
             $comment->syncPivot($comment->mentions(), $request->validated('mentions', []));
@@ -72,7 +72,7 @@ class CommentController extends Controller
     public function update(CommentRequest $request, Project $project, Task $task, Comment $comment): RedirectResponse
     {
         DB::transaction(function () use ($request, $comment): void {
-            $comment->update(['comment' => $request->validated('comment')]);
+            $comment->update(['comment' => $request->cleanComment()]);
             $comment->syncPivot($comment->mentions(), $request->validated('mentions', []));
         });
 

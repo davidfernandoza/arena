@@ -9,7 +9,11 @@ import { Form } from '@inertiajs/vue3';
 import { defineAsyncComponent, computed, ref } from 'vue';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
 import MultiSelect from '@/components/common/MultiSelect.vue';
+import UserPicker from '@/components/common/UserPicker.vue';
+import DateRangePicker from '@/components/common/DateRangePicker.vue';
 import InputError from '@/components/InputError.vue';
+import PriorityPicker from '@/components/tasks/PriorityPicker.vue';
+import StatusPicker from '@/components/tasks/StatusPicker.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import type { AreaRow, SelectOption, StatusRow, TaskPriority } from '@/types';
@@ -39,6 +43,8 @@ const groups = ref<number[]>(
     props.defaultGroupId ? [props.defaultGroupId] : [],
 );
 const watchers = ref<number[]>([]);
+const priority = ref<TaskPriority>('normal');
+const responsible = ref<number | null>(null);
 const teams = ref<number[]>([]);
 const dependencies = ref<number[]>([]);
 
@@ -92,77 +98,52 @@ const fieldClass =
         <div class="grid items-start gap-4 sm:grid-cols-3">
             <div class="grid gap-2">
                 <Label for="task-status">Estado</Label>
-                <select id="task-status" name="id_status" :class="fieldClass">
-                    <option
-                        v-for="status in statuses"
-                        :key="status.id"
-                        :value="status.id"
-                        :selected="
-                            status.id === (defaultStatusId ?? statuses[0]?.id)
-                        "
-                    >
-                        {{ status.name }}
-                    </option>
-                </select>
+                <StatusPicker
+                    id="task-status"
+                    name="id_status"
+                    :model-value="defaultStatusId ?? statuses[0]?.id ?? null"
+                    :statuses="statuses"
+                />
                 <InputError :message="errors.id_status" />
             </div>
             <div class="grid gap-2">
                 <Label for="task-priority">Prioridad</Label>
-                <select id="task-priority" name="priority" :class="fieldClass">
-                    <option
-                        v-for="priority in priorities"
-                        :key="priority.value"
-                        :value="priority.value"
-                        :selected="priority.value === 'normal'"
-                    >
-                        {{ priority.label }}
-                    </option>
-                </select>
+                <PriorityPicker
+                    id="task-priority"
+                    v-model="priority"
+                    name="priority"
+                    :priorities="priorities"
+                />
                 <InputError :message="errors.priority" />
             </div>
             <div class="grid gap-2">
                 <Label for="task-responsible">Responsable</Label>
-                <select
+                <UserPicker
                     id="task-responsible"
+                    v-model="responsible"
                     name="id_responsible"
-                    :class="fieldClass"
-                >
-                    <option value="">Sin responsable</option>
-                    <option
-                        v-for="member in memberOptions"
-                        :key="member.value"
-                        :value="member.value"
-                    >
-                        {{ member.label }}
-                    </option>
-                </select>
+                    :options="memberOptions"
+                    placeholder="Sin responsable"
+                />
                 <InputError :message="errors.id_responsible" />
             </div>
         </div>
 
         <div class="grid items-start gap-4 sm:grid-cols-3">
-            <div class="grid gap-2">
-                <Label for="task-start">Inicio</Label>
-                <input
-                    id="task-start"
-                    type="date"
-                    name="start_date"
-                    :class="fieldClass"
+            <!-- Inicio y cierre en el mismo calendario (cierre = mismo día o después). -->
+            <div class="grid gap-2 sm:col-span-2">
+                <Label for="task-dates">Fecha de inicio y de cierre</Label>
+                <DateRangePicker
+                    id="task-dates"
+                    :start="null"
+                    :end="null"
+                    start-name="start_date"
+                    end-name="end_date"
                 />
-                <InputError :message="errors.start_date" />
+                <InputError :message="errors.start_date ?? errors.end_date" />
             </div>
             <div class="grid gap-2">
-                <Label for="task-end">Entrega</Label>
-                <input
-                    id="task-end"
-                    type="date"
-                    name="end_date"
-                    :class="fieldClass"
-                />
-                <InputError :message="errors.end_date" />
-            </div>
-            <div class="grid gap-2">
-                <Label for="task-hours">Horas</Label>
+                <Label for="task-hours">Tiempo para terminar (horas)</Label>
                 <input
                     id="task-hours"
                     type="number"
@@ -176,12 +157,12 @@ const fieldClass =
 
         <div class="grid items-start gap-4 sm:grid-cols-2">
             <div class="grid gap-2">
-                <Label>Grupos</Label>
+                <Label>Sección del proyecto</Label>
                 <MultiSelect
                     v-model="groups"
                     name="groups"
                     :options="groupOptions"
-                    placeholder="Elegir grupos"
+                    placeholder="Elegir secciones"
                 />
                 <InputError :message="errors.groups ?? errors['groups.0']" />
             </div>
@@ -191,6 +172,7 @@ const fieldClass =
                     v-model="watchers"
                     name="watchers"
                     :options="memberOptions"
+                    avatar-kind="user"
                     placeholder="Elegir personas"
                     empty-text="Solo personas de los teams del proyecto."
                 />
@@ -208,7 +190,7 @@ const fieldClass =
                 <InputError :message="errors['teams.0']" />
             </div>
             <div class="grid gap-2">
-                <Label>Depende de</Label>
+                <Label>¿Depende de otra tarea?</Label>
                 <MultiSelect
                     v-model="dependencies"
                     name="dependencies"

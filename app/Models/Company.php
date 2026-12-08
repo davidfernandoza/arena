@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\Searchable;
 use Carbon\CarbonImmutable;
@@ -45,6 +46,7 @@ class Company extends Model
     protected function casts(): array
     {
         return [
+            'name' => NameCase::class.':person',
             'is_active' => 'boolean',
             'onboarding_step' => 'integer',
             'onboarded_at' => 'datetime',

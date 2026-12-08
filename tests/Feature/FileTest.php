@@ -148,6 +148,28 @@ class FileTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->has('documents.data', 1)->where('documents.data.0.task_id', $this->task->id));
     }
 
+    public function test_folder_and_subfolder_can_be_created_from_project_documents(): void
+    {
+        $owner = $this->owner();
+        $owner->givePermissionTo(['areas.create', 'groups.create']);
+        $page = route('projects.documents.index', $this->project);
+
+        // Carpeta = área tipo "document", creada sin ir a la configuración del proyecto.
+        $this->actingAs($owner)->from($page)
+            ->post(route('projects.areas.store', $this->project), ['name' => 'Contratos', 'type' => 'document'])
+            ->assertRedirect($page)
+            ->assertSessionHas('inertia.flash_data.toast.message', 'Carpeta creada.');
+        $folder = $this->project->areas()->where('type', AreaType::Document)->sole();
+
+        $this->actingAs($owner)->from($page)
+            ->post(route('projects.groups.store', $this->project), ['id_area' => $folder->id, 'name' => '2026'])
+            ->assertRedirect($page)
+            ->assertSessionHas('inertia.flash_data.toast.message', 'Subcarpeta creada.');
+
+        $this->actingAs($owner)->get($page)
+            ->assertInertia(fn (Assert $inertia) => $inertia->where('folders.0.name', 'Contratos')->where('folders.0.groups.0.name', '2026'));
+    }
+
     public function test_deleting_a_file_hides_it_everywhere(): void
     {
         $owner = $this->owner();

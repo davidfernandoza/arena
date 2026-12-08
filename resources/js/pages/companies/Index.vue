@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from '@lucide/vue';
 import { computed } from 'vue';
 import CompanyController from '@/actions/App/Http/Controllers/CompanyController';
 import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
+import EntityAvatar from '@/components/common/EntityAvatar.vue';
 import ImageCropField from '@/components/common/ImageCropField.vue';
 import DataTable from '@/components/common/DataTable.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
@@ -61,11 +62,10 @@ const columns = [
             </template>
             <template #cell-name="{ row }">
                 <span class="flex items-center gap-2">
-                    <img
-                        v-if="row.logo"
+                    <EntityAvatar
                         :src="row.logo"
-                        :alt="`Logo de ${row.name}`"
-                        class="size-7 rounded-md border object-cover"
+                        :name="row.name"
+                        size="size-7"
                     />
                     {{ row.name }}
                 </span>

@@ -21,7 +21,9 @@ use App\Models\Status;
 use App\Models\Task;
 use App\Models\User;
 use App\Support\SelectOptions;
+use Closure;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -118,17 +120,25 @@ class TaskController extends Controller
             'activity' => fn () => $openTask === null ? [] : ActivityResource::collection(
                 $openTask->activitiesAsSubject()->with('causer')->latest('id')->limit(Config::integer('arena.activity.task_limit'))->get(),
             ),
-            'mentionOptions' => fn () => $openTask === null ? [] : $openTask->visibleUsers()->orderBy('full_name')->get(['users.id', 'full_name'])
-                ->map(fn (User $user): array => ['value' => $user->id, 'label' => $user->full_name])->all(),
+            // Familia de la tarea abierta: su tarea padre (si es subtarea) y sus subtareas
+            // directas, para enlazarlas desde el detalle.
+            'taskFamily' => fn (): ?array => $openTask === null ? null : $this->taskFamily($openTask, $visible),
+            'mentionOptions' => fn () => $openTask === null ? [] : $openTask->visibleUsers()->orderBy('full_name')->get(['users.id', 'full_name', 'id_avatar_file'])
+                ->map(fn (User $user): array => ['value' => $user->id, 'label' => $user->full_name, 'avatar' => $user->avatarUrl()])->all(),
             'oldCount' => fn () => $oldestRecentId === null ? 0 : $filtered()->where('id', '<=', $oldestRecentId)->count(),
             'filters' => $request->validated(),
             'statuses' => StatusResource::collection($project->statuses),
             'areas' => AreaResource::collection($project->areas),
             'priorities' => TaskPriority::options(),
+            'maxSubtaskDepth' => Config::integer('arena.max_subtask_depth'),
             'memberOptions' => fn () => $project->members()->orderBy('full_name')->get(['users.id', 'full_name', 'id_avatar_file'])
                 ->map(fn (User $user): array => ['value' => $user->id, 'label' => $user->full_name, 'avatar' => $user->avatarUrl()])->all(),
             'preferences' => [
-                'columns' => $actor->preferences['tasks.columns'] ?? Config::array('arena.task_columns'),
+                // Columnas guardadas que ya no existen (ej. watchers, groups) se ignoran.
+                'columns' => array_values(array_intersect(
+                    (array) ($actor->preferences['tasks.columns'] ?? Config::array('arena.task_columns')),
+                    Config::array('arena.task_columns'),
+                )),
                 'collapsed_statuses' => $actor->preferences['tasks.collapsed_statuses'] ?? null,
             ],
             'allColumns' => Config::array('arena.task_columns'),
@@ -211,8 +221,62 @@ class TaskController extends Controller
     {
         Gate::authorize('delete', $task);
 
-        $task->delete();
+        // Las subtareas (de todos los niveles) se van con su tarea.
+        DB::transaction(function () use ($task): void {
+            Task::query()->whereKey($task->descendantIds())->get()->each->delete();
+            $task->delete();
+        });
 
         return $this->backWithSuccess('Tarea eliminada.');
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Arma la "familia" de una tarea: su tarea padre y sus subtareas directas (cada tarea
+     *   solo lista las suyas; las de sus subtareas se ven al abrir cada una).
+     *
+     * Paso a paso:
+     * - Busca el padre (si es subtarea).
+     * - Lista las subtareas visibles cuyo padre es esta tarea, en el orden del proyecto, con
+     *   su estado y cuántas subtareas tiene cada una.
+     *
+     * Parámetros:
+     * - $task: tarea abierta en el detalle.
+     * - $visible: consulta base de tareas que la persona puede ver en el proyecto.
+     *
+     * Retorna:
+     * - array: parent (id, name) solo si $task es subtarea; subtasks (id, name, status: name
+     *   y color, is_closed, subtasks_count).
+     *
+     * Quién llama a este método y para qué:
+     * - index(): prop "taskFamily" del detalle de la tarea.
+     *
+     * A quién llama este método y para qué:
+     * - Task::query() con la visibilidad de $visible.
+     *
+     * @param  Closure(): Builder<Task>  $visible
+     * @return array<string, mixed>
+     */
+    private function taskFamily(Task $task, Closure $visible): array
+    {
+        $parent = $task->id_parent === null ? null : $visible()->find($task->id_parent, ['id', 'name']);
+        $subtasks = $visible()
+            ->where('id_parent', $task->id)
+            ->with('status:id,name,color,is_closed')
+            ->withCount('subtasks')
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get(['id', 'name', 'id_status']);
+
+        return [
+            'parent' => $parent === null ? null : ['id' => $parent->id, 'name' => $parent->name],
+            'subtasks' => $subtasks->map(fn (Task $subtask): array => [
+                'id' => $subtask->id,
+                'name' => $subtask->name,
+                'status' => $subtask->status?->only(['name', 'color']),
+                'is_closed' => (bool) $subtask->status?->is_closed,
+                'subtasks_count' => (int) $subtask->getAttribute('subtasks_count'),
+            ])->all(),
+        ];
     }
 }

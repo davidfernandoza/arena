@@ -84,7 +84,8 @@ return [
         ],
         // Persona que trabaja en los proyectos de sus teams: ve el proyecto y su tablero,
         // crea y mueve tareas, comenta y sube archivos. No borra tareas, no administra el
-        // proyecto (estados, áreas, grupos) ni ve proyectos de otros teams (sin view-all).
+        // proyecto (estados, áreas, grupos), no ve proyectos de otros teams (sin view-all) ni
+        // la pantalla Actividad (sin activity.view).
         'usuario' => [
             'projects.view',
             'status.view', 'areas.view', 'groups.view',
@@ -92,7 +93,6 @@ return [
             'comments.view', 'comments.create', 'comments.update',
             'files.view', 'files.create',
             'forms.view',
-            'activity.view',
         ],
         'cliente' => [
             'projects.view', 'tasks.view',
@@ -145,6 +145,8 @@ return [
     */
 
     'tasks_view_limit' => (int) env('ARENA_TASKS_VIEW_LIMIT', 500),
+    // Niveles de subtareas debajo de la tarea principal (subtarea, sub-subtarea, ...).
+    'max_subtask_depth' => (int) env('ARENA_MAX_SUBTASK_DEPTH', 3),
 
     /*
     |--------------------------------------------------------------------------
@@ -157,9 +159,10 @@ return [
     |
     */
 
+    // "responsible" = columna "Personas": responsable primero y después los vinculados (solo avatares).
     'task_columns' => [
-        'name', 'status', 'priority', 'responsible', 'watchers', 'start_date', 'end_date',
-        'hours', 'groups', 'teams', 'dependencies', 'creator',
+        'name', 'status', 'priority', 'responsible', 'start_date', 'end_date', 'sprint',
+        'hours', 'teams', 'dependencies', 'creator',
     ],
 
     /*
@@ -254,7 +257,7 @@ return [
     ],
 
     'dashboard' => [
-        'due_soon_days' => (int) env('ARENA_DASHBOARD_DUE_SOON_DAYS', 7),
+        'due_soon_days' => (int) env('ARENA_DASHBOARD_DUE_SOON_DAYS', 1),
         'tasks_limit' => (int) env('ARENA_DASHBOARD_TASKS_LIMIT', 20),
     ],
 
@@ -276,6 +279,9 @@ return [
     'onboarding_steps' => ['profile', 'company', 'teams', 'users', 'projects'],
 
     'temporary_company_name' => 'Empresa de :name',
+
+    // Team que se crea al registrar la empresa (con quien la registra). No se puede borrar.
+    'default_team_name' => 'Administrativo',
 
     /*
     | Códigos de un solo uso que llegan por correo (verificar correo y restablecer

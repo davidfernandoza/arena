@@ -7,7 +7,10 @@ import { CalendarDays } from '@lucide/vue';
 import UserAvatar from '@/components/common/UserAvatar.vue';
 import PriorityBadge from '@/components/tasks/PriorityBadge.vue';
 import { formatDate } from '@/lib/dates';
+import { useMe } from '@/composables/useMe';
 import type { TaskPriority, TaskRow } from '@/types';
+
+const { withMe } = useMe();
 
 defineProps<{
     task: TaskRow;
@@ -34,7 +37,9 @@ defineProps<{
                 class="inline-flex min-w-0 items-center gap-1"
             >
                 <UserAvatar :user="task.responsible" size="size-5" />
-                <span class="truncate">{{ task.responsible.full_name }}</span>
+                <span class="truncate">{{
+                    withMe(task.responsible.full_name, task.responsible.id)
+                }}</span>
             </span>
         </div>
     </div>

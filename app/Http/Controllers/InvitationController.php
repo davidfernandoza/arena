@@ -5,10 +5,16 @@ namespace App\Http\Controllers;
 use App\Actions\Invitations\SendInvitation;
 use App\Http\Requests\InvitationRequest;
 use App\Models\Invitation;
+use App\Models\Role;
+use App\Models\Team;
 use App\Models\User;
+use App\Rules\SameCompany;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
  * Invitar, reenviar y cancelar invitaciones (desde Usuarios y desde el asistente).
@@ -105,6 +111,52 @@ class InvitationController extends Controller
      * A quién llama este método y para qué:
      * - Model::delete() (SoftDeletes).
      */
+    /**
+     * Qué hace (simple):
+     * - Cambia el rol y los teams de una invitación que todavía no se acepta (nombre y
+     *   correo no se cambian: para eso se cancela y se invita de nuevo).
+     *
+     * Paso a paso:
+     * - Revisa el permiso (InvitationPolicy::update: users.create, pendiente, su empresa).
+     * - Valida el rol (de compañía, disponible para esa empresa) y los teams (de esa empresa).
+     * - Guarda el rol y sincroniza los teams (soft delete en la tabla pivote).
+     *
+     * Parámetros:
+     * - $request: id_role y teams[].
+     * - $invitation: invitación a cambiar.
+     *
+     * Retorna:
+     * - RedirectResponse: back con aviso.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta PUT /invitations/{invitation} (lápiz de InvitationList: pantalla Usuarios y
+     *   paso Usuarios del asistente).
+     *
+     * A quién llama este método y para qué:
+     * - Role::availableTo()->company(), SameCompany::exists(), Invitation::syncPivot().
+     */
+    public function update(Request $request, Invitation $invitation): RedirectResponse
+    {
+        Gate::authorize('update', $invitation);
+
+        $data = $request->validate(
+            [
+                'id_role' => ['required', 'integer', Rule::in(Role::query()->availableTo($invitation->id_company)->company()->pluck('id')->all())],
+                'teams' => ['present', 'array'],
+                'teams.*' => ['integer', 'distinct', SameCompany::exists(Team::class, $invitation->id_company)],
+            ],
+            [],
+            ['id_role' => 'rol', 'teams.*' => 'team'],
+        );
+
+        DB::transaction(function () use ($invitation, $data): void {
+            $invitation->update(['id_role' => $data['id_role']]);
+            $invitation->syncPivot($invitation->teams(), $data['teams']);
+        });
+
+        return $this->backWithSuccess('Invitación actualizada.');
+    }
+
     public function destroy(Invitation $invitation): RedirectResponse
     {
         Gate::authorize('delete', $invitation);

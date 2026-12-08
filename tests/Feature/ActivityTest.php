@@ -56,7 +56,7 @@ class ActivityTest extends TestCase
 
         $activity = Activity::where('subject_type', 'user')->where('event', 'updated')->latest('id')->first();
         $this->assertArrayNotHasKey('password', $activity->attribute_changes['attributes']);
-        $this->assertSame('Nuevo nombre', $activity->attribute_changes['attributes']['full_name']);
+        $this->assertSame('Nuevo Nombre', $activity->attribute_changes['attributes']['full_name']);
     }
 
     public function test_activity_page_only_shows_the_company_and_requires_permission(): void
@@ -76,5 +76,12 @@ class ActivityTest extends TestCase
                 ->where('activities.data.0.action', 'creó el team'));
 
         $this->actingAs(User::factory()->create())->get(route('activity.index'))->assertForbidden();
+
+        // Los roles "usuario" y "cliente" del seeder no ven la pantalla Actividad.
+        foreach (['usuario', 'cliente'] as $role) {
+            $user = User::factory()->create(['id_company' => $admin->id_company])->assignRole($role);
+            $this->assertFalse($user->can('activity.view'), $role);
+            $this->actingAs($user)->get(route('activity.index'))->assertForbidden();
+        }
     }
 }

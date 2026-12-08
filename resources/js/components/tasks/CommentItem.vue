@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Un comentario: autor, fecha, texto, menciones, "visto por" y acciones
- * (responder, editar en línea con menciones "@" del bloque C, eliminar).
+ * Un comentario: autor, fecha, texto con formato (HTML limpio del servidor), "visto por" y
+ * acciones (responder, editar en línea con el mismo editor y menciones "@", eliminar).
  */
 import { Form } from '@inertiajs/vue3';
 import { Eye, Pencil, Reply, Trash2 } from '@lucide/vue';
@@ -11,10 +11,13 @@ import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import UserAvatar from '@/components/common/UserAvatar.vue';
 import FileList from '@/components/files/FileList.vue';
 import InputError from '@/components/InputError.vue';
-import MentionTextarea from '@/components/tasks/MentionTextarea.vue';
-import { Badge } from '@/components/ui/badge';
+import RichTextView from '@/components/editor/RichTextView.vue';
+import CommentEditor from '@/components/tasks/CommentEditor.vue';
 import { Button } from '@/components/ui/button';
+import { useMe } from '@/composables/useMe';
 import type { CommentRow, SelectOption } from '@/types';
+
+const { withMe } = useMe();
 
 const props = defineProps<{
     route: [number, number];
@@ -46,7 +49,9 @@ function startEdit(): void {
                 size="size-6"
             />
             <span class="font-medium">{{
-                comment.author?.full_name ?? 'Usuario eliminado'
+                comment.author
+                    ? withMe(comment.author.full_name, comment.author.id)
+                    : 'Usuario eliminado'
             }}</span>
             <time
                 :datetime="comment.created_at"
@@ -66,15 +71,17 @@ function startEdit(): void {
             v-slot="{ errors, processing }"
             @success="editing = false"
         >
-            <MentionTextarea
+            <CommentEditor
                 v-model="text"
                 v-model:mentions="mentions"
                 :options="mentionOptions"
-                required
             />
             <InputError :message="errors.comment ?? errors.mentions" />
             <div class="flex gap-2">
-                <Button type="submit" size="sm" :disabled="processing"
+                <Button
+                    type="submit"
+                    size="sm"
+                    :disabled="processing || text === ''"
                     >Guardar</Button
                 >
                 <Button
@@ -88,15 +95,12 @@ function startEdit(): void {
         </Form>
 
         <template v-else>
-            <p class="text-sm whitespace-pre-wrap">{{ comment.comment }}</p>
-            <div v-if="comment.mentions.length" class="flex flex-wrap gap-1">
-                <Badge
-                    v-for="user in comment.mentions"
-                    :key="user.id"
-                    variant="secondary"
-                    >@{{ user.full_name }}</Badge
-                >
-            </div>
+            <!-- HTML limpiado en el servidor (RichText); las menciones van en negrita. -->
+            <RichTextView
+                :html="comment.comment"
+                empty-text=""
+                class="rounded-lg bg-background px-3 py-2 text-sm"
+            />
         </template>
 
         <FileList :files="comment.files ?? []" />
@@ -108,7 +112,9 @@ function startEdit(): void {
                 v-if="comment.seen_by.length"
                 class="mr-2 inline-flex items-center gap-1"
                 :title="
-                    comment.seen_by.map((user) => user.full_name).join(', ')
+                    comment.seen_by
+                        .map((user) => withMe(user.full_name, user.id))
+                        .join(', ')
                 "
             >
                 <Eye class="size-3.5" /> Visto por {{ comment.seen_by.length }}

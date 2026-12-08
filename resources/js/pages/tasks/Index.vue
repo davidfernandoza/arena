@@ -29,8 +29,11 @@ import PriorityBadge from '@/components/tasks/PriorityBadge.vue';
 import TaskAreasPanel from '@/components/tasks/TaskAreasPanel.vue';
 import TaskBoard from '@/components/tasks/TaskBoard.vue';
 import TaskColumnsMenu from '@/components/tasks/TaskColumnsMenu.vue';
+import SprintDatesDialog from '@/components/tasks/SprintDatesDialog.vue';
 import TaskCreateForm from '@/components/tasks/TaskCreateForm.vue';
 import TaskDetail from '@/components/tasks/TaskDetail.vue';
+import FilterSelect from '@/components/tasks/FilterSelect.vue';
+import type { FilterOption } from '@/components/tasks/FilterSelect.vue';
 import TaskList from '@/components/tasks/TaskList.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -49,6 +52,7 @@ import type {
     TaskFilters,
     TaskPreferences,
     TaskPriority,
+    TaskFamily,
     TaskRow,
 } from '@/types';
 
@@ -58,12 +62,14 @@ const props = defineProps<{
     oldTasks: Paginated<TaskRow> | null;
     oldCount: number;
     openTask: TaskRow | null;
+    taskFamily?: TaskFamily | null;
     comments: CommentRow[];
     mentionOptions: SelectOption[];
     activity: ActivityRow[];
     filters: TaskFilters;
     statuses: StatusRow[];
     areas: AreaRow[];
+    maxSubtaskDepth: number;
     priorities: { value: TaskPriority; label: string }[];
     memberOptions: SelectOption[];
     preferences: TaskPreferences;
@@ -104,6 +110,12 @@ const creating = ref(false);
 const createGroup = ref<number | null>(null);
 const createStatus = ref<number | null>(null);
 
+// Grupo de las tareas creadas rápido (solo título + Enter): el elegido en el menú de
+// áreas o el primero del proyecto (en un área sprint, el primero es el sprint actual).
+const quickGroupId = computed(
+    () => selectedGroup.value ?? props.areas[0]?.groups[0]?.id ?? null,
+);
+
 function create(
     groupId: number | null = null,
     statusId: number | null = null,
@@ -116,7 +128,21 @@ function create(
 
 // --- Detalle (modal grande, ?task=ID) ---
 const open = (task: TaskRow): void => visit({ task: task.id });
+/** Abre otra tarea por id (tarea principal o subtarea desde el detalle o la tabla). */
+const openById = (id: number): void => visit({ task: id });
 const closeDetail = (): void => visit({ task: null });
+
+// Columna Sprint: nombre de cada sección que pertenece a un área de sprints.
+const sprintNames = computed(
+    () =>
+        new Map(
+            props.areas
+                .filter((area) => area.type === 'sprint')
+                .flatMap((area) =>
+                    area.groups.map((group) => [group.id, group.name] as const),
+                ),
+        ),
+);
 
 // --- Preferencias: columnas y estados plegados (se guardan en la base de datos) ---
 const columns = ref<TaskColumn[]>(props.preferences.columns);
@@ -173,8 +199,49 @@ const oldColumns = [
     { key: 'end_date', label: 'Entrega' },
 ];
 
-const selectClass =
-    'h-9 rounded-md border border-input bg-transparent px-2 text-sm dark:bg-input/30';
+// --- Opciones de los filtros de arriba ---
+const closedOptions: FilterOption[] = [
+    { value: 'open', label: 'Solo abiertas' },
+    { value: 'closed', label: 'Solo cerradas' },
+];
+const statusOptions = computed<FilterOption[]>(() =>
+    props.statuses.map((status) => ({
+        value: status.id,
+        label: status.name,
+        color: status.color,
+    })),
+);
+const priorityOptions = computed<FilterOption[]>(() =>
+    props.priorities.map((priority) => ({
+        value: priority.value,
+        label: priority.label,
+        priority: priority.value,
+    })),
+);
+/** Columna Sprint: sprints no cerrados (sin fin o que terminan hoy o después). */
+const sprintChoices = computed(() => {
+    const today = new Date().toLocaleDateString('en-CA');
+
+    return props.areas
+        .filter((area) => area.type === 'sprint')
+        .flatMap((area) => area.groups)
+        .filter(
+            (group) =>
+                group.sprint_number !== null &&
+                (!group.end_date || group.end_date.slice(0, 10) >= today),
+        )
+        .map((group) => ({ value: group.id, label: group.name }));
+});
+const sprintOptions = computed<FilterOption[]>(() =>
+    [...sprintNames.value].map(([id, name]) => ({ value: id, label: name })),
+);
+/** El filtro de sprint solo tiene sentido en "todas las tareas" o en una sección (backlog) que no es un sprint. */
+const showSprintFilter = computed(
+    () =>
+        sprintNames.value.size > 0 &&
+        (selectedGroup.value === null ||
+            !sprintNames.value.has(selectedGroup.value)),
+);
 </script>
 
 <template>
@@ -208,7 +275,6 @@ const selectClass =
                 :areas="areas"
                 :selected-group="selectedGroup"
                 @select="(group) => visit({ group })"
-                @create-task="(group) => create(group)"
             />
         </aside>
 
@@ -225,80 +291,47 @@ const selectClass =
                         @input="onSearch"
                     />
                 </div>
-                <select
-                    :class="selectClass"
-                    :value="filters.closed ?? ''"
-                    aria-label="Abiertas o cerradas"
-                    @change="
-                        visit({
-                            closed: ($event.target as HTMLSelectElement).value,
-                        })
-                    "
-                >
-                    <option value="">Abiertas y cerradas</option>
-                    <option value="open">Solo abiertas</option>
-                    <option value="closed">Solo cerradas</option>
-                </select>
-                <select
-                    :class="selectClass"
-                    :value="filters.status ?? ''"
-                    aria-label="Estado"
-                    @change="
-                        visit({
-                            status: ($event.target as HTMLSelectElement).value,
-                        })
-                    "
-                >
-                    <option value="">Todos los estados</option>
-                    <option
-                        v-for="status in statuses"
-                        :key="status.id"
-                        :value="status.id"
-                    >
-                        {{ status.name }}
-                    </option>
-                </select>
-                <select
-                    :class="selectClass"
-                    :value="filters.priority ?? ''"
-                    aria-label="Prioridad"
-                    @change="
-                        visit({
-                            priority: ($event.target as HTMLSelectElement)
-                                .value,
-                        })
-                    "
-                >
-                    <option value="">Todas las prioridades</option>
-                    <option
-                        v-for="priority in priorities"
-                        :key="priority.value"
-                        :value="priority.value"
-                    >
-                        {{ priority.label }}
-                    </option>
-                </select>
-                <select
-                    :class="selectClass"
-                    :value="filters.responsible ?? ''"
-                    aria-label="Responsable"
-                    @change="
-                        visit({
-                            responsible: ($event.target as HTMLSelectElement)
-                                .value,
-                        })
-                    "
-                >
-                    <option value="">Cualquier responsable</option>
-                    <option
-                        v-for="user in userOptions"
-                        :key="user.value"
-                        :value="user.value"
-                    >
-                        {{ user.label }}
-                    </option>
-                </select>
-
+                <!-- Filtros con lo visual de cada opción: colores, banderas y avatares. -->
+                <FilterSelect
+                    :options="closedOptions"
+                    :value="filters.closed ?? null"
+                    all-label="Abiertas y cerradas"
+                    label="Abiertas o cerradas"
+                    @change="(value) => visit({ closed: value })"
+                />
+                <FilterSelect
+                    :options="statusOptions"
+                    :value="filters.status ?? null"
+                    kind="status"
+                    all-label="Todos los estados"
+                    label="Estado"
+                    @change="(value) => visit({ status: value })"
+                />
+                <FilterSelect
+                    :options="priorityOptions"
+                    :value="filters.priority ?? null"
+                    kind="priority"
+                    all-label="Todas las prioridades"
+                    label="Prioridad"
+                    @change="(value) => visit({ priority: value })"
+                />
+                <FilterSelect
+                    :options="userOptions"
+                    :value="filters.responsible ?? null"
+                    kind="user"
+                    all-label="Cualquier responsable"
+                    label="Responsable"
+                    @change="(value) => visit({ responsible: value })"
+                />
+                <!-- Sprint (último): solo viendo todas las tareas o una sección que no es sprint. -->
+                <FilterSelect
+                    v-if="showSprintFilter"
+                    :options="sprintOptions"
+                    :value="filters.sprint ?? null"
+                    all-label="Todos los sprints"
+                    label="Sprint"
+                    @change="(value) => visit({ sprint: value })"
+                />
                 <div class="ml-auto flex flex-wrap gap-2">
                     <TaskColumnsMenu
                         v-if="view === 'list'"
@@ -411,6 +444,8 @@ const selectClass =
                 :tasks="tasks"
                 :statuses="statuses"
                 :can-update="can('tasks.update')"
+                :can-create="can('tasks.create')"
+                :quick-group-id="quickGroupId"
                 :priority-label="priorityLabel"
                 @open="open"
             />
@@ -420,11 +455,19 @@ const selectClass =
                 :statuses="statuses"
                 :columns="columns"
                 :collapsed="collapsed"
-                :areas="areas"
+                :priorities="priorities"
+                :member-options="memberOptions"
                 :team-options="teamOptions"
                 :task-options="taskOptions"
                 :can-create="can('tasks.create')"
-                :priority-label="priorityLabel"
+                :can-update="can('tasks.update')"
+                :can-delete="can('tasks.delete')"
+                :max-subtask-depth="maxSubtaskDepth"
+                :sprint-names="sprintNames"
+                :sprint-choices="sprintChoices"
+                @open-id="openById"
+                :project-id="project.id"
+                :quick-group-id="quickGroupId"
                 @open="open"
                 @create="(status) => create(null, status)"
                 @toggle="toggleStatus"
@@ -448,6 +491,9 @@ const selectClass =
         />
     </FormDialog>
 
+    <!-- Fecha de cierre después del fin del sprint: reacomodar o quitar fechas. -->
+    <SprintDatesDialog />
+
     <TaskDetail
         v-if="openTask"
         :key="openTask.id"
@@ -462,6 +508,8 @@ const selectClass =
         :comments="comments"
         :mention-options="mentionOptions"
         :activity="activity"
+        :task-family="taskFamily"
         @close="closeDetail"
+        @open-task="openById"
     />
 </template>

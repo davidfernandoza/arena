@@ -42,6 +42,12 @@ class AreaRequest extends FormRequest
             'sprint_days' => $isSprint
                 ? ['required', 'integer', 'min:1', 'max:'.Config::integer('arena.sprint_days_max')]
                 : ['prohibited'],
+            // Día de inicio del primer sprint (al crear el área); sin fecha = hoy.
+            'sprint_start' => $isSprint && $area === null ? ['nullable', 'date'] : ['prohibited'],
+            // Grupo de copia por defecto de los sprints: una sección del proyecto que no es sprint.
+            'id_copy_group' => $isSprint
+                ? ['nullable', 'integer', Rule::in($this->project()->groups()->whereNull('sprint_number')->pluck('groups.id')->all())]
+                : ['prohibited'],
         ];
     }
 
@@ -50,7 +56,7 @@ class AreaRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['name' => 'nombre', 'description' => 'descripción', 'type' => 'tipo', 'sprint_days' => 'días del sprint'];
+        return ['name' => 'nombre', 'description' => 'descripción', 'type' => 'tipo', 'sprint_days' => 'días del sprint', 'sprint_start' => 'inicio del primer sprint', 'id_copy_group' => 'grupo de copia por defecto'];
     }
 
     /**

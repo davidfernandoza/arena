@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use App\Models\Concerns\HasFiles;
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\SyncsSoftDeletePivots;
@@ -100,7 +101,7 @@ class Group extends Model implements FileOwner
      */
     protected function casts(): array
     {
-        return ['start_date' => 'datetime', 'end_date' => 'datetime', 'sprint_number' => 'integer'];
+        return ['name' => NameCase::class, 'start_date' => 'datetime', 'end_date' => 'datetime', 'sprint_number' => 'integer'];
     }
 
     /**

@@ -10,12 +10,11 @@
  */
 import { Form } from '@inertiajs/vue3';
 import { ChevronDown, ChevronRight, Plus } from '@lucide/vue';
-import { ref } from 'vue';
-import AreaController from '@/actions/App/Http/Controllers/AreaController';
+import { computed, ref } from 'vue';
 import GroupController from '@/actions/App/Http/Controllers/GroupController';
-import ConfirmDelete from '@/components/common/ConfirmDelete.vue';
 import FormDialog from '@/components/common/FormDialog.vue';
 import InputError from '@/components/InputError.vue';
+import NewSprintButton from '@/components/projects/NewSprintButton.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,7 +22,7 @@ import { usePermissions } from '@/composables/usePermissions';
 import { daysLeft, formatRange } from '@/lib/dates';
 import type { AreaRow, GroupRow } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     projectId: number;
     areas: AreaRow[];
     selectedGroup: number | null;
@@ -31,10 +30,21 @@ defineProps<{
 
 const emit = defineEmits<{
     select: [groupId: number | null];
-    createTask: [groupId: number];
 }>();
 
 const { can } = usePermissions();
+
+/** Grupos de copia para sprints nuevos: secciones que no son sprints. */
+const copyOptions = computed(() =>
+    props.areas
+        .filter((area) => area.type !== 'sprint')
+        .flatMap((area) =>
+            area.groups.map((group) => ({
+                value: group.id,
+                label: `${area.name} / ${group.name}`,
+            })),
+        ),
+);
 const folded = ref<number[]>([]);
 const newGroupArea = ref<AreaRow | null>(null);
 const groupDialog = ref(false);
@@ -82,33 +92,13 @@ const isCurrent = (area: AreaRow, group: GroupRow): boolean =>
                     <span class="truncate">{{ area.name }}</span>
                 </button>
 
-                <ConfirmDelete
-                    v-if="
-                        area.type === 'sprint' &&
-                        area.groups[0] &&
-                        can('groups.update')
-                    "
-                    :action="
-                        AreaController.closeSprint([
-                            projectId,
-                            area.id,
-                            area.groups[0].id,
-                        ])
-                    "
-                    title="¿Empezar un nuevo sprint?"
-                    :description="`Se cierra ${area.groups[0].name} y empieza el siguiente. Las tareas no se mueven solas: luego puedes usar «Pasar al siguiente sprint».`"
-                    confirm-text="Nuevo sprint"
-                    :destructive="false"
-                >
-                    <button
-                        type="button"
-                        class="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        title="Nuevo sprint"
-                        aria-label="Nuevo sprint"
-                    >
-                        <Plus class="size-3.5" />
-                    </button>
-                </ConfirmDelete>
+                <NewSprintButton
+                    v-if="area.type === 'sprint' && can('groups.update')"
+                    :project-id="projectId"
+                    :area="area"
+                    :copy-options="copyOptions"
+                    compact
+                />
                 <button
                     v-else-if="area.type !== 'sprint' && can('groups.create')"
                     type="button"
@@ -164,19 +154,6 @@ const isCurrent = (area: AreaRow, group: GroupRow): boolean =>
                                 · quedan {{ daysLeft(group.end_date) }} días
                             </template>
                         </span>
-                    </button>
-                    <button
-                        v-if="
-                            can('tasks.create') &&
-                            (area.type !== 'sprint' || isCurrent(area, group))
-                        "
-                        type="button"
-                        class="mr-1 rounded p-0.5 text-muted-foreground opacity-0 group-hover/item:opacity-100 hover:text-foreground focus:opacity-100"
-                        :aria-label="`Nueva tarea en ${group.name}`"
-                        :title="`Nueva tarea en ${group.name}`"
-                        @click="emit('createTask', group.id)"
-                    >
-                        <Plus class="size-3.5" />
                     </button>
                 </div>
             </template>

@@ -52,7 +52,7 @@ class MailFormatTest extends TestCase
         $emails = [
             'verify' => [$this->send($user, new VerifyEmailCodeNotification('123456')), '123456'],
             'reset' => [$this->send($user, new ResetPasswordNotification('654321')), '654321'],
-            'invitation' => [$this->send(NotificationFacade::route('mail', 'luis@example.com'), new InvitationNotification($invitation, 'ABCD2345')), 'ABCD2345'],
+            'invitation' => [$this->send(NotificationFacade::route('mail', 'luis@example.com'), new InvitationNotification($invitation, 'ABCD2345')), 'Terminar mi registro'],
             'notice' => [$this->send($user, new ArenaNotification(NotificationEvent::TaskAssigned, 'Te asignaron una tarea.', url('/projects/1'))), 'Te asignaron una tarea.'],
         ];
 
@@ -68,5 +68,9 @@ class MailFormatTest extends TestCase
             $this->assertStringContainsString($content, $text, "{$name}: texto plano sin contenido");
             $this->assertDoesNotMatchRegularExpression('#https?://\S*(token|/[A-Za-z0-9]{40,})#', $html.$text, "{$name}: tiene un enlace con token");
         }
+
+        // La invitación ya no muestra el código: solo el botón.
+        $this->assertStringNotContainsString('ABCD2345', (string) $emails['invitation'][0]->getHtmlBody());
+        $this->assertStringNotContainsString('ABCD2345', (string) $emails['invitation'][0]->getTextBody());
     }
 }

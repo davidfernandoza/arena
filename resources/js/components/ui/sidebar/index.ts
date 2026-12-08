@@ -6,6 +6,8 @@ export interface SidebarProps {
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
+  /** Arena: al abrirse flota encima del contenido (no lo empuja). */
+  overlay?: boolean
   class?: HTMLAttributes["class"]
 }
 

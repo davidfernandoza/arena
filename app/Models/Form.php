@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use App\Enums\AttributeType;
 use App\Enums\FormType;
 use App\Models\Concerns\BelongsToCompany;
@@ -54,7 +55,7 @@ class Form extends Model
      */
     protected function casts(): array
     {
-        return ['type' => FormType::class, 'task_counter' => 'integer', 'is_accepting_responses' => 'boolean'];
+        return ['name' => NameCase::class, 'type' => FormType::class, 'task_counter' => 'integer', 'is_accepting_responses' => 'boolean'];
     }
 
     /**

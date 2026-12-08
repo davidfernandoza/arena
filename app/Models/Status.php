@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use App\Models\Concerns\RecordsActivity;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -36,7 +37,7 @@ class Status extends Model
      */
     protected function casts(): array
     {
-        return ['is_closed' => 'boolean', 'position' => 'integer'];
+        return ['name' => NameCase::class, 'is_closed' => 'boolean', 'position' => 'integer'];
     }
 
     /**

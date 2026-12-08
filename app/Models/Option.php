@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NameCase;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -22,4 +23,16 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Option extends Model
 {
     use SoftDeletes;
+
+    /**
+     * Nombres normalizados al guardar (ver App\Casts\NameCase).
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'name' => NameCase::class,
+        ];
+    }
 }

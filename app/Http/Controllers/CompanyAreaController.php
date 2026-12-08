@@ -49,7 +49,7 @@ class CompanyAreaController extends Controller
             $this->saveAccess($area, $request);
         });
 
-        return $this->backWithSuccess('Área de documentos creada.');
+        return $this->backWithSuccess('Carpeta creada.');
     }
 
     public function update(CompanyAreaRequest $request, Area $area): RedirectResponse
@@ -62,7 +62,7 @@ class CompanyAreaController extends Controller
             $this->saveAccess($area, $request);
         });
 
-        return $this->backWithSuccess('Área de documentos actualizada.');
+        return $this->backWithSuccess('Carpeta actualizada.');
     }
 
     /**
@@ -94,7 +94,7 @@ class CompanyAreaController extends Controller
 
         $area->delete();
 
-        return $this->redirectWithSuccess(route('documents.index'), 'Área de documentos eliminada.');
+        return $this->redirectWithSuccess(route('documents.index'), 'Carpeta eliminada.');
     }
 
     /**

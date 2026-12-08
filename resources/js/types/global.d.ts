@@ -38,6 +38,8 @@ declare module '@inertiajs/core' {
             /** Campanita (bloque A): avisos sin leer. */
             unreadNotifications: number;
             sidebarOpen: boolean;
+            /** Modal de bienvenida pendiente (una sola vez por persona). */
+            showWelcome: boolean;
             [key: string]: unknown;
         };
     }

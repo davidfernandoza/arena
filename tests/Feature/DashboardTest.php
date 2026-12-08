@@ -85,10 +85,11 @@ class DashboardTest extends TestCase
         [$open, $closed] = [$project->statuses()->where('is_closed', false)->first(), $project->statuses()->where('is_closed', true)->first()];
 
         $overdue = Task::factory()->create(['id_project' => $project->id, 'id_status' => $open->id, 'end_date' => '2026-12-01']);
-        $soon = Task::factory()->create(['id_project' => $project->id, 'id_status' => $open->id, 'end_date' => '2026-12-12']);
+        $soon = Task::factory()->create(['id_project' => $project->id, 'id_status' => $open->id, 'end_date' => '2026-12-11']);
+        $noDate = Task::factory()->create(['id_project' => $project->id, 'id_status' => $open->id, 'end_date' => null]);
         $done = Task::factory()->create(['id_project' => $project->id, 'id_status' => $closed->id]);
         $notMine = Task::factory()->create(['id_project' => $project->id, 'id_status' => $open->id]);
-        foreach ([$overdue, $soon, $done] as $task) {
+        foreach ([$overdue, $soon, $done, $noDate] as $task) {
             $task->syncLinkedUsers([$admin->id], []);
         }
 
@@ -107,17 +108,26 @@ class DashboardTest extends TestCase
 
         $this->actingAs($admin)->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->component('Dashboard')
-                ->where('stats.open', 2)
+                ->where('stats.open', 3)
                 ->where('stats.overdue', 1)
                 ->where('stats.due_soon', 1)
+                ->where('stats.no_date', 1)
+                ->where('filter', null)
                 ->where('tasks.0.id', $overdue->id)
                 ->where('tasks.0.is_overdue', true)
-                ->has('tasks', 2)
+                ->has('tasks', 3)
                 ->has('sprints', 1)
                 ->where('sprints.0.name', 'Sprint 1')
                 ->where('sprints.0.open_count', 1)
                 ->where('sprints.0.closed_count', 1)
-                ->where('sprints.0.days_left', 14));
+                ->where('sprints.0.days_left', 14)
+                ->where('sprints.0.project.name', 'Arena'));
+
+        // Las tarjetas filtran "Mis tareas".
+        foreach (['overdue' => $overdue, 'due_soon' => $soon, 'no_date' => $noDate] as $filter => $task) {
+            $this->actingAs($admin)->get(route('dashboard', ['filter' => $filter]))
+                ->assertInertia(fn (Assert $page) => $page->where('filter', $filter)->has('tasks', 1)->where('tasks.0.id', $task->id));
+        }
 
         $this->assertNotContains($notMine->id, [$overdue->id, $soon->id]);
     }

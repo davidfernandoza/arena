@@ -52,14 +52,20 @@ class RegistrationTest extends TestCase
         $company = $user->company;
 
         // Solo correo y contraseña: nombre temporal = parte del correo; sin documento aún.
-        $this->assertSame('Empresa de ana', $company->name);
-        $this->assertSame('ana', $user->full_name);
+        $this->assertSame('Empresa de Ana', $company->name);
+        $this->assertSame('Ana', $user->full_name);
         $this->assertNull($user->document_number);
         $this->assertSame($user->id, $company->id_owner);
         $this->assertSame(1, $company->onboarding_step);
         $this->assertNull($company->onboarded_at);
         $this->assertTrue($user->hasRole(Config::string('arena.company_admin_role')));
         $this->assertFalse($user->isPlatformUser());
+
+        // Team por defecto "Administrativo" con quien registró la empresa.
+        $team = $company->teams()->sole();
+        $this->assertSame('Administrativo', $team->name);
+        $this->assertTrue($team->is_default);
+        $this->assertSame([$user->id], $team->users()->pluck('users.id')->all());
         $this->assertNull($user->email_verified_at);
     }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { LogOut, Settings } from '@lucide/vue';
+import { Compass, LogOut, Settings } from '@lucide/vue';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -8,6 +8,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { useTour } from '@/composables/useTour';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { User } from '@/types';
@@ -21,6 +22,8 @@ const handleLogout = () => {
 };
 
 defineProps<Props>();
+
+const tour = useTour();
 </script>
 
 <template>
@@ -40,6 +43,11 @@ defineProps<Props>();
                 <Settings class="size-4" />
                 Configuración
             </Link>
+        </DropdownMenuItem>
+        <!-- Repite el tutorial de recorrido del sistema. -->
+        <DropdownMenuItem class="cursor-pointer" @select="tour.start()">
+            <Compass class="size-4" />
+            Ver recorrido
         </DropdownMenuItem>
     </DropdownMenuGroup>
     <DropdownMenuSeparator />

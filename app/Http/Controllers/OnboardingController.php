@@ -11,6 +11,7 @@ use App\Models\Invitation;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
+use App\Rules\SameCompany;
 use App\Support\SelectOptions;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,8 @@ use Inertia\Response;
  * Asistente de la empresa nueva (solo para quien la registró, hasta que lo termine).
  * Pasos en config('arena.onboarding_steps'): profile (tus datos: nombre, documento y
  * foto), company (nombre y logo), teams, users (invitar) y projects.
- * "profile" y "company" no se saltan. Teams, users y projects guardan con las rutas
+ * "profile" y "company" no se saltan. Teams, users y projects piden al menos un registro
+ * (requirements()) para avanzar y para terminar. Guardan con las rutas
  * normales (teams.store, invitations.store, projects.store); aquí solo se muestra el
  * paso, se avanza y se termina.
  */
@@ -64,7 +66,8 @@ class OnboardingController extends Controller
         $steps = array_values(Config::array('arena.onboarding_steps'));
         $step = min(max($request->integer('step', $company->onboarding_step), 1), $company->onboarding_step, count($steps));
 
-        $teams = Team::query()->where('id_company', $company->id)->withCount('users')->orderBy('name')->get(['id', 'name', 'id_avatar_file']);
+        // Miembros y líder van al editar un team en el asistente (teams.update los vuelve a sincronizar).
+        $teams = Team::query()->where('id_company', $company->id)->with(Team::MEMBER_RELATIONS)->withCount('users')->orderBy('name')->get(['id', 'name', 'id_avatar_file', 'is_default']);
 
         return Inertia::render('onboarding/Index', [
             'company' => ['id' => $company->id, 'name' => $company->name, 'logo' => $company->logoUrl(), 'reached_step' => $company->onboarding_step],
@@ -77,14 +80,37 @@ class OnboardingController extends Controller
             ],
             'steps' => array_map(fn ($name): array => ['key' => (string) $name, 'label' => __('onboarding.steps.'.$name)], $steps),
             'step' => $step,
-            'teams' => $teams->map(fn (Team $team): array => [...$team->toAvatarRef(), 'users_count' => (int) $team->getAttribute('users_count')]),
+            'teams' => $teams->map(fn (Team $team): array => [
+                ...$team->toAvatarRef(),
+                'users_count' => (int) $team->getAttribute('users_count'),
+                // Team por defecto ("Administrativo"): sin botón de quitar.
+                'is_default' => $team->is_default,
+                'users' => $team->users->pluck('id')->map(fn (mixed $id): int => (int) $id)->values(),
+                'id_leader' => $team->users->first(fn (User $user): bool => (bool) $user->getRelationValue('pivot')?->getAttribute('is_leader'))?->id,
+            ]),
+            // Paso Usuarios: quien registra la empresa aparece primero en la lista (no se puede quitar).
+            'me' => [
+                'id' => $actor->id,
+                'full_name' => $actor->full_name,
+                'email' => $actor->email,
+                'avatar' => $actor->avatarUrl(),
+                'role' => $actor->roles()->value('name'),
+                'teams' => $teams->filter(fn (Team $team): bool => $team->users->contains('id', $actor->id))
+                    ->map(fn (Team $team): array => ['id' => $team->id, 'name' => $team->name, 'avatar' => $team->avatarUrl()])->values(),
+            ],
             'invitations' => InvitationResource::collection(
                 Invitation::query()->where('id_company', $company->id)->pending()->with(['role:id,name', 'teams:id,name,id_avatar_file'])->latest('id')->get(),
             ),
-            'projects' => Project::query()->where('id_company', $company->id)->latest('id')->get(['id', 'name', 'id_avatar_file'])
-                ->map(fn (Project $project): array => $project->toAvatarRef()),
+            'projects' => Project::query()->where('id_company', $company->id)->with('teams:id')->latest('id')->get(['id', 'name', 'id_avatar_file'])
+                ->map(fn (Project $project): array => [...$project->toAvatarRef(), 'teams' => $project->teams->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()]),
             'roleOptions' => SelectOptions::roles($actor),
-            'teamOptions' => $teams->map(fn (Team $team): array => ['value' => $team->id, 'label' => $team->name, 'avatar' => $team->avatarUrl()])->values(),
+            'teamOptions' => $teams->map(fn (Team $team): array => [
+                'value' => $team->id, 'label' => $team->name, 'avatar' => $team->avatarUrl(),
+                // Miembros e invitados sin aceptar (en el paso Usuarios se invita a teams).
+                'members' => $team->memberNames($actor->id),
+            ])->values(),
+            // Pasos con mínimo de un registro: false = todavía falta (no deja avanzar ni terminar).
+            'requirements' => $this->requirements($company, $actor),
         ]);
     }
 
@@ -172,10 +198,11 @@ class OnboardingController extends Controller
 
     /**
      * Qué hace (simple):
-     * - Pasa del paso actual al siguiente (teams, usuarios y proyectos se pueden dejar vacíos).
+     * - Pasa del paso actual al siguiente. Teams y usuarios necesitan al menos un registro.
      *
      * Paso a paso:
      * - Revisa que la persona deba hacer el asistente.
+     * - Si el paso actual es teams o users y está vacío, vuelve con error "step".
      * - Calcula el siguiente paso (sin pasarse del último) y lo guarda como alcanzado.
      *
      * Parámetros:
@@ -183,7 +210,7 @@ class OnboardingController extends Controller
      * - $actor: dueño de la empresa.
      *
      * Retorna:
-     * - RedirectResponse: al siguiente paso.
+     * - RedirectResponse: al siguiente paso, o atrás con error si falta el mínimo.
      *
      * Quién llama a este método y para qué:
      * - Ruta POST /onboarding/next (botón "Siguiente").
@@ -198,9 +225,17 @@ class OnboardingController extends Controller
         $firstOptional = Company::onboardingStepNumber('company') + 1;
         abort_if($company === null || $company->onboarding_step < $firstOptional, 403);
 
-        $last = count(Config::array('arena.onboarding_steps'));
+        $steps = array_values(Config::array('arena.onboarding_steps'));
+        $last = count($steps);
         $current = min(max($request->integer('step', 1), $firstOptional), $company->onboarding_step);
         $next = min($current + 1, $last);
+
+        // Teams y usuarios piden al menos un registro antes de pasar al siguiente paso.
+        $key = (string) ($steps[$current - 1] ?? '');
+
+        if (($this->requirements($company, $actor)[$key] ?? true) === false) {
+            return back()->withErrors(['step' => __('onboarding.required.'.$key)]);
+        }
 
         $this->advance($company, $next);
 
@@ -213,6 +248,7 @@ class OnboardingController extends Controller
      *
      * Paso a paso:
      * - Revisa que la persona deba hacer el asistente y que haya llegado al último paso.
+     * - Revisa que haya al menos un team, una persona y un proyecto (si no, vuelve con error "step").
      * - Guarda onboarded_at = ahora.
      *
      * Parámetros:
@@ -231,6 +267,13 @@ class OnboardingController extends Controller
     {
         $company = $this->company($actor);
         abort_if($company === null || $company->onboarding_step < count(Config::array('arena.onboarding_steps')), 403);
+
+        // Para terminar debe haber al menos un team, una persona invitada (o ya unida) y un proyecto.
+        foreach ($this->requirements($company, $actor) as $key => $met) {
+            if (! $met) {
+                return back()->withErrors(['step' => __('onboarding.required.'.$key)]);
+            }
+        }
 
         $company->forceFill(['onboarded_at' => now()])->save();
 
@@ -265,6 +308,38 @@ class OnboardingController extends Controller
 
     /**
      * Qué hace (simple):
+     * - Dice si ya hay lo mínimo en cada paso obligatorio: un team, una persona y un proyecto.
+     *
+     * Paso a paso:
+     * - teams: algún team de la empresa.
+     * - users: alguna invitación pendiente o alguna persona de la empresa que no sea el dueño.
+     * - projects: algún proyecto de la empresa.
+     *
+     * Parámetros:
+     * - $company: empresa del asistente.
+     * - $actor: dueño (no cuenta como "usuario" del paso).
+     *
+     * Retorna:
+     * - array{teams: bool, users: bool, projects: bool}: true = cumple.
+     *
+     * Quién llama a este método y para qué:
+     * - show(): para deshabilitar Siguiente/Terminar. next() y finish(): para bloquear en el servidor.
+     *
+     * A quién llama este método y para qué:
+     * - Consultas exists() a teams, invitations (pending), users y projects.
+     */
+    private function requirements(Company $company, User $actor): array
+    {
+        return [
+            'teams' => Team::query()->where('id_company', $company->id)->exists(),
+            'users' => Invitation::query()->where('id_company', $company->id)->pending()->exists()
+                || User::query()->where('id_company', $company->id)->whereKeyNot($actor->id)->exists(),
+            'projects' => Project::query()->where('id_company', $company->id)->exists(),
+        ];
+    }
+
+    /**
+     * Qué hace (simple):
      * - Guarda la empresa subiendo el paso alcanzado (nunca lo baja).
      *
      * Paso a paso:
@@ -288,5 +363,42 @@ class OnboardingController extends Controller
     {
         $company->onboarding_step = max($company->onboarding_step, $step);
         $company->save();
+    }
+
+    /**
+     * Qué hace (simple):
+     * - Paso "Usuarios": quien registra la empresa elige a qué teams pertenece (por
+     *   defecto queda en "Administrativo", pero puede cambiarlo).
+     *
+     * Paso a paso:
+     * - Valida que los teams sean de su empresa (puede quedar sin teams).
+     * - Sincroniza sus teams (soft delete en la tabla pivote, sin duplicar).
+     * - Vuelve al asistente con aviso.
+     *
+     * Parámetros:
+     * - $request: teams[] (ids).
+     * - $actor: usuario logueado (quien registra).
+     *
+     * Retorna:
+     * - RedirectResponse: back con aviso.
+     *
+     * Quién llama a este método y para qué:
+     * - Ruta PUT /onboarding/my-teams (fila "(Yo)" del paso Usuarios).
+     *
+     * A quién llama este método y para qué:
+     * - SameCompany::exists(): teams solo de su empresa.
+     * - User::syncPivot(): guarda los teams.
+     */
+    public function updateMyTeams(Request $request, #[CurrentUser] User $actor): RedirectResponse
+    {
+        $data = $request->validate(
+            ['teams' => ['present', 'array'], 'teams.*' => ['integer', 'distinct', SameCompany::exists(Team::class, (int) $actor->id_company)]],
+            [],
+            ['teams' => 'teams', 'teams.*' => 'team'],
+        );
+
+        $actor->syncPivot($actor->teams(), $data['teams']);
+
+        return $this->backWithSuccess('Tus teams se actualizaron.');
     }
 }
